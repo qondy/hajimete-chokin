@@ -87,6 +87,7 @@ const state = {
   formNovelty: 'small',
   ideaEditingId: null as string | null,
   ideaFormCategory: '',
+  exampleOffset: 0,
 };
 
 // ============================================================
@@ -163,9 +164,11 @@ function recordCard(f: First): HTMLElement {
     el('span', 'record-card__head', [
       textEl('span', 'record-card__date', labelOf(f.date)),
       textEl('span', 'record-card__cat', categoryLabel(f.category)),
+    ]),
+    el('span', 'record-card__row', [
+      textEl('span', 'record-card__title', f.title),
       textEl('span', `pill${f.novelty === 'small' ? '' : ' pill--primary'}`, noveltyOf(f.novelty).label),
     ]),
-    textEl('span', 'record-card__title', f.title),
     f.note ? textEl('span', 'record-card__note', f.note) : textEl('span', 'record-card__add', 'タップして、ひとことを残す'),
   ]);
   (card as HTMLButtonElement).type = 'button';
@@ -351,6 +354,8 @@ function renderZukan(): void {
 // ============================================================
 // ネタ帳
 // ============================================================
+const EXAMPLES_PER_PAGE = 6;
+
 function renderIdeas(): void {
   $('idea-count').textContent = state.ideas.length ? `${state.ideas.length}個` : '';
   btnIdeaAdd.disabled = state.pending.has('idea-add');
@@ -368,12 +373,12 @@ function renderIdeas(): void {
         memo = el('div', 'idea__memo');
         renderMemoView(memo, idea.memo, { clampLines: 3 });
       } else {
-        memo = button('タップしてメモを書く', 'idea__add', () => openIdeaModal(idea));
+        memo = button('＋ メモを書く', 'idea__add', () => openIdeaModal(idea));
       }
       return el('div', 'idea', [
         el('div', 'idea__body', [
+          idea.category ? textEl('span', 'pill pill--primary idea__cat', categoryLabel(idea.category)) : null,
           title,
-          idea.category ? textEl('span', 'idea__cat', categoryLabel(idea.category)) : null,
           memo,
         ]),
         done,
@@ -386,10 +391,14 @@ function renderIdeas(): void {
   const existing = new Set(state.ideas.map((i) => i.text));
   const ordered = [...CATEGORIES.filter((c) => !explored.has(c.key)), ...CATEGORIES.filter((c) => explored.has(c.key))];
   const examples = ordered.flatMap((c) => c.examples.map((text) => ({ text, cat: c.key })))
-    .filter((e) => !existing.has(e.text)).slice(0, 12);
-  $('idea-examples').replaceChildren(...examples.map((e) => button(`＋ ${e.text}`, 'chip chip--example', () => {
+    .filter((e) => !existing.has(e.text));
+  // 一度に出すのは少なめにして、「ほかのおすすめを見る」で入れ替える
+  if (state.exampleOffset >= examples.length) state.exampleOffset = 0;
+  const shown = examples.slice(state.exampleOffset, state.exampleOffset + EXAMPLES_PER_PAGE);
+  $('idea-examples').replaceChildren(...shown.map((e) => button(`＋ ${e.text}`, 'chip chip--example', () => {
     void addIdea({ text: e.text, category: e.cat, memo: '' });
   })));
+  $('btn-idea-more').classList.toggle('hidden', examples.length <= EXAMPLES_PER_PAGE);
 }
 
 async function addIdea(input: IdeaInput): Promise<boolean> {
@@ -672,6 +681,10 @@ btnFeedbackSend.addEventListener('click', async () => {
 ['btn-first-close', 'btn-first-cancel'].forEach((id) => $(id).addEventListener('click', () => closeOverlay(firstOverlay)));
 ['btn-idea-close', 'btn-idea-cancel'].forEach((id) => $(id).addEventListener('click', () => closeOverlay(ideaOverlay)));
 $('btn-idea-memo').addEventListener('click', () => openIdeaModal(null));
+$('btn-idea-more').addEventListener('click', () => {
+  state.exampleOffset += EXAMPLES_PER_PAGE;
+  renderIdeas();
+});
 
 document.addEventListener('keydown', (e) => {
   if (e.key !== 'Escape') return;

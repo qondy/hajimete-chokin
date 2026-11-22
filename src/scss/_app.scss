@@ -1,6 +1,11 @@
 // 本文の下余白は画面下部の固定ボタンの高さ分確保する
 .app-main {
-  padding-bottom: 160px;
+  padding-bottom: $spacing-xl;
+}
+
+// フッターのリンクが固定ボタン（アプリについて・ご意見・＋）に隠れないよう下に余白をとる
+.footer {
+  padding-bottom: 168px;
 }
 
 // タップしやすさ：ボタンは高さ36px以上
@@ -197,19 +202,38 @@
     border-color: $color-primary;
   }
 
+  // 日付・分野を1行に収める（狭い画面では分野名を省略表示）
   &__head {
     display: flex;
-    flex-wrap: wrap;
-    align-items: baseline;
-    gap: 4px $spacing-sm;
+    align-items: center;
+    gap: $spacing-sm;
+    min-width: 0;
+  }
+
+  // タイトルの右に新しさのバッジ
+  &__row {
+    display: flex;
+    align-items: flex-start;
+    gap: $spacing-sm;
+
+    .pill {
+      flex-shrink: 0;
+      margin-top: 2px;
+      margin-left: auto;
+    }
   }
 
   &__date {
+    flex-shrink: 0;
     font-size: $font-size-sm;
     font-weight: 800;
   }
 
   &__cat {
+    min-width: 0;
+    overflow: hidden;
+    text-overflow: ellipsis;
+    white-space: nowrap;
     font-size: $font-size-sm;
     font-weight: 700;
     color: $color-primary-ink;
@@ -240,36 +264,6 @@
   &__add {
     font-size: $font-size-xs;
     color: $color-text-muted;
-  }
-}
-
-// ===== 1行で追加するフォーム =====
-.inline-add {
-  display: flex;
-  gap: $spacing-sm;
-
-  input[type='text'] {
-    flex: 1;
-    min-width: 0;
-  }
-
-  input[type='text'],
-  select {
-    min-height: 40px;
-    padding: 8px 12px;
-    border: 1px solid $color-border;
-    border-radius: $radius-md;
-    background: $color-surface;
-    font-size: $font-size-base;
-    color: $color-text;
-  }
-
-  select {
-    flex-shrink: 0;
-  }
-
-  .btn {
-    flex-shrink: 0;
   }
 }
 
@@ -483,29 +477,84 @@
 }
 
 // ===== ネタ帳 =====
-.idea-form {
-  flex-wrap: wrap;
+// 入力エリア：1行入力＋分野＋追加をカードにまとめ、その下にメモつき追加
+.idea-entry {
+  margin-bottom: $spacing-lg;
+  padding: $spacing-md;
+  border-radius: $radius-lg;
+  background: $color-surface;
+  box-shadow: 0 2px 12px rgba($color-primary, 0.1);
 
-  input[type='text'] {
-    flex: 1 1 200px;
+  &__memo {
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    width: 100%;
+    min-height: 40px;
+    margin-top: $spacing-sm;
+    padding: 8px 12px;
+    border-radius: $radius-md;
+    border: 1px dashed $color-primary;
+    font-size: $font-size-sm;
+    font-weight: 700;
+    color: $color-primary-ink;
+    text-align: center;
+
+    &:hover {
+      background: $color-primary-soft;
+    }
+  }
+}
+
+.idea-form {
+  display: flex;
+  flex-direction: column;
+  gap: $spacing-sm;
+
+  input[type='text'],
+  select {
+    width: 100%;
+    min-height: 44px;
+    padding: 8px 12px;
+    border: 1px solid $color-border;
+    border-radius: $radius-md;
+    background: $color-surface;
+    font-size: 16px; // iOSで入力時に拡大されないように
+    color: $color-text;
+  }
+
+  &__row {
+    display: flex;
+    gap: $spacing-sm;
+
+    select {
+      flex: 1;
+      min-width: 0;
+    }
+
+    .btn {
+      flex-shrink: 0;
+      min-width: 88px;
+      min-height: 44px;
+    }
   }
 }
 
 .idea-list {
   display: flex;
   flex-direction: column;
-  gap: $spacing-sm;
+  gap: 12px;
 }
 
-.idea-memo-add {
-  margin-top: $spacing-sm;
+.idea-more {
+  margin-top: 12px;
 }
 
 .idea {
   display: flex;
   align-items: flex-start;
-  gap: $spacing-sm;
-  padding: 10px 12px 10px $spacing-md;
+  gap: 12px;
+  padding: 12px 12px 8px $spacing-md;
   border-radius: $radius-md;
   background: $color-surface;
   border: 1px solid $color-border;
@@ -515,28 +564,19 @@
     min-width: 0;
   }
 
-  &__memo {
-    margin-top: 4px;
-    font-size: $font-size-sm;
-  }
-
-  &__add {
-    display: block;
-    min-height: 36px;
-    padding: 0;
-    font-size: $font-size-xs;
-    color: $color-text-muted;
-    text-align: left;
-    text-decoration: underline dotted;
+  &__cat {
+    margin-bottom: 2px;
   }
 
   &__text {
-    display: block;
+    display: flex;
+    align-items: center;
     width: 100%;
     min-height: 36px;
     padding: 0;
     font-size: $font-size-base;
     font-weight: 700;
+    line-height: 1.5;
     text-align: left;
     overflow-wrap: anywhere;
 
@@ -545,13 +585,24 @@
     }
   }
 
-  &__cat {
-    font-size: $font-size-xs;
-    color: $color-text-muted;
+  &__memo {
+    margin: 2px 0 6px;
+    font-size: $font-size-sm;
+  }
+
+  &__add {
+    display: inline-flex;
+    align-items: center;
+    min-height: 36px;
+    padding: 0;
+    font-size: $font-size-sm;
+    font-weight: 600;
+    color: $color-primary-ink;
   }
 
   .btn {
     flex-shrink: 0;
+    margin-top: 2px;
   }
 }
 
@@ -656,6 +707,8 @@
 // トーストは固定ボタンより上に出す
 .toast {
   bottom: 156px;
+  width: max-content; // left:50% で幅が半分に縮み、短い文でも折り返すのを防ぐ
+  max-width: calc(100vw - 32px);
 }
 
 // タップ対象を36px以上に

@@ -142,14 +142,18 @@
       <section class="panel hidden" data-panel="ideas">
         <div class="section__head">
           <h2 class="section__title section__title--lg">やってみたいネタ帳 <span class="section__count" id="idea-count"></span></h2>
-          <p class="section__desc">思いついた「やってみたいこと」をストック。タップするとメモ（場所・きっかけ・参考URLなど）を書き足せます。やったら「やった！」で記録へ</p>
+          <p class="section__desc">思いついた「やってみたいこと」をストック。場所・きっかけ・参考URLなどのメモも残せます。やったら「やった！」で記録へ</p>
         </div>
-        <form id="idea-form" class="inline-add idea-form" novalidate>
-          <input type="text" id="input-idea" maxlength="40" placeholder="例：降りたことのない駅で降りる" aria-label="やってみたいこと" />
-          <select id="input-idea-cat" aria-label="分野"></select>
-          <button type="submit" id="btn-idea-add" class="btn btn--primary btn--sm">追加</button>
-        </form>
-        <button type="button" id="btn-idea-memo" class="btn btn--ghost btn--sm idea-memo-add">＋ メモつきで追加</button>
+        <div class="idea-entry">
+          <form id="idea-form" class="idea-form" novalidate>
+            <input type="text" id="input-idea" maxlength="40" placeholder="例：降りたことのない駅で降りる" aria-label="やってみたいこと" />
+            <div class="idea-form__row">
+              <select id="input-idea-cat" aria-label="分野"></select>
+              <button type="submit" id="btn-idea-add" class="btn btn--primary">追加</button>
+            </div>
+          </form>
+          <button type="button" id="btn-idea-memo" class="idea-entry__memo">＋ メモもつけて追加</button>
+        </div>
         <div id="idea-list" class="idea-list section"></div>
 
         <div class="section">
@@ -158,6 +162,7 @@
             <p class="section__desc">まだ記録のない分野から出しています。タップでネタ帳に追加</p>
           </div>
           <div id="idea-examples" class="filter-chips"></div>
+          <button type="button" id="btn-idea-more" class="btn btn--ghost btn--sm idea-more hidden">ほかのおすすめを見る</button>
         </div>
       </section>
 
