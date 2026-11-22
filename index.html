@@ -1,0 +1,242 @@
+<!DOCTYPE html>
+<html lang="ja">
+<head>
+  <script async src="https://www.googletagmanager.com/gtag/js?id=G-J41Z0NHW20"></script>
+  <script>
+    window.dataLayer = window.dataLayer || [];
+    function gtag(){dataLayer.push(arguments);}
+    gtag('js', new Date());
+    gtag('config', 'G-J41Z0NHW20', { 'app_name': 'hajimete-chokin' });
+  </script>
+  <meta charset="UTF-8" />
+  <link rel="icon" type="image/svg+xml" href="favicon.svg">
+  <link rel="apple-touch-icon" href="apple-touch-icon.png">
+  <link rel="manifest" href="manifest.json">
+  <meta name="theme-color" content="#8e44ad">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>脳にはじめて貯金</title>
+  <meta name="description" content="新しいことをやったら記録して、「はじめて」を貯金のように積み上げるアプリ。分野・新しさを選ぶだけで好奇心レベルが育ち、節目ごとにお祝い。分野図鑑・思い出しカード・やってみたいネタ帳つき。">
+  <link rel="preconnect" href="https://fonts.googleapis.com" />
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
+  <link href="https://fonts.googleapis.com/css2?family=Noto+Sans+JP:wght@400;500;700;800&display=swap" rel="stylesheet">
+  <link rel="stylesheet" href="css/style.css" />
+  <meta property="og:title" content="脳にはじめて貯金">
+  <meta property="og:description" content="新しいことをやったら記録して、「はじめて」を貯金しよう。好奇心レベル・節目のお祝い・分野図鑑・思い出しカード。">
+  <meta property="og:type" content="website">
+  <meta property="og:image" content="https://hajimete-chokin.vercel.app/ogp.png">
+  <meta property="og:image:type" content="image/png">
+  <meta property="og:image:width" content="1200">
+  <meta property="og:image:height" content="630">
+  <meta name="twitter:card" content="summary_large_image">
+  <meta name="twitter:image" content="https://hajimete-chokin.vercel.app/ogp.png">
+  <!-- ime-enter-guard v2: 日本語入力の変換確定のEnterで、フォーム送信やアプリのEnter処理が動かないようにする。キー自体は止めない（Safariは変換中のkeydownをpreventDefaultすると変換を確定できなくなるため）。代わりにアプリ側のEnter処理への伝播を止め、その直後のsubmitを取り消す -->
+  <script>(function(){var c=false,t=0,k=0;addEventListener('compositionstart',function(){c=true},true);addEventListener('compositionend',function(){c=false;t=Date.now()},true);addEventListener('keydown',function(e){if(e.key!=='Enter')return;if(!(c||e.isComposing||e.keyCode===229||Date.now()-t<100))return;k=Date.now();e.stopImmediatePropagation()},true);addEventListener('submit',function(e){if(c||Date.now()-k<500){e.preventDefault();e.stopImmediatePropagation()}},true)})();</script>
+</head>
+<body>
+
+  <!-- ログイン画面 -->
+  <div id="login-screen" class="login-screen">
+    <div class="login-card">
+      <span class="login-card__logo"><svg width="64" height="64" viewBox="0 0 64 64" fill="none" stroke="currentColor" stroke-width="3.2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M30 13 C25 9 17 11 16 18 C10 19 8 26 11 31 C7 35 9 43 15 45 C16 51 24 54 30 50 Z"/><path d="M34 13 C39 9 47 11 48 18 C54 19 56 26 53 31 C57 35 55 43 49 45 C48 51 40 54 34 50 Z"/><path d="M17 27 C21 26 24 28 24 32"/><path d="M47 27 C43 26 40 28 40 32"/><path d="M21 39 C24 38 27 40 27 43"/><path d="M43 39 C40 38 37 40 37 43"/></svg></span>
+      <h1 class="login-card__title">脳にはじめて貯金</h1>
+      <p class="login-card__tagline">新しいことをやったら、ひとつ貯金。<br>「はじめて」が増えるほど、好奇心が育っていきます。</p>
+      <button id="btn-google-login" class="google-btn">
+        <svg width="18" height="18" viewBox="0 0 24 24">
+          <path fill="#4285F4" d="M22.56 12.25c0-.78-.07-1.53-.2-2.25H12v4.26h5.92c-.26 1.37-1.04 2.53-2.21 3.31v2.77h3.57c2.08-1.92 3.28-4.74 3.28-8.09z"/>
+          <path fill="#34A853" d="M12 23c2.97 0 5.46-.98 7.28-2.66l-3.57-2.77c-.98.66-2.23 1.06-3.71 1.06-2.86 0-5.29-1.93-6.16-4.53H2.18v2.84C3.99 20.53 7.7 23 12 23z"/>
+          <path fill="#FBBC05" d="M5.84 14.09c-.22-.66-.35-1.36-.35-2.09s.13-1.43.35-2.09V7.07H2.18C1.43 8.55 1 10.22 1 12s.43 3.45 1.18 4.93l3.66-2.84z"/>
+          <path fill="#EA4335" d="M12 5.38c1.62 0 3.06.56 4.21 1.64l3.15-3.15C17.45 2.09 14.97 1 12 1 7.7 1 3.99 3.47 2.18 7.07l3.66 2.84c.87-2.6 3.3-4.53 6.16-4.53z"/>
+        </svg>
+        Googleでログイン
+      </button>
+    </div>
+  </div>
+
+  <div id="app" class="hidden">
+    <header class="app-header">
+      <span class="app-header__brand"><svg width="28" height="28" viewBox="0 0 64 64" fill="none" stroke="currentColor" stroke-width="3.2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true" style="vertical-align:-7px"><path d="M30 13 C25 9 17 11 16 18 C10 19 8 26 11 31 C7 35 9 43 15 45 C16 51 24 54 30 50 Z"/><path d="M34 13 C39 9 47 11 48 18 C54 19 56 26 53 31 C57 35 55 43 49 45 C48 51 40 54 34 50 Z"/><path d="M17 27 C21 26 24 28 24 32"/><path d="M47 27 C43 26 40 28 40 32"/><path d="M21 39 C24 38 27 40 27 43"/><path d="M43 39 C40 38 37 40 37 43"/></svg> 脳にはじめて貯金</span>
+      <nav class="app-header__nav">
+        <a href="about.html" class="app-header__about-link">アプリについて</a>
+        <div id="user-info" class="app-header__user hidden">
+          <img id="user-avatar" class="app-header__avatar" src="" alt="" />
+          <span id="user-name" class="app-header__name"></span>
+          <button id="btn-logout" class="btn btn--ghost btn--sm">ログアウト</button>
+        </div>
+      </nav>
+    </header>
+
+    <div class="tabs-bar">
+      <div class="tabs" role="tablist">
+        <button type="button" class="tabs__btn is-active" role="tab" data-tab="home" aria-selected="true">きょう</button>
+        <button type="button" class="tabs__btn" role="tab" data-tab="log" aria-selected="false">きろく</button>
+        <button type="button" class="tabs__btn" role="tab" data-tab="zukan" aria-selected="false">図鑑</button>
+        <button type="button" class="tabs__btn" role="tab" data-tab="ideas" aria-selected="false">ネタ帳</button>
+      </div>
+    </div>
+
+    <main class="app-main">
+
+      <!-- きょう -->
+      <section class="panel" data-panel="home">
+        <div class="bank">
+          <div class="bank__label">これまでの はじめて貯金</div>
+          <div class="bank__value"><span id="bank-total">0</span><span class="bank__unit">個</span></div>
+          <div class="bank__bar"><span class="bank__fill" id="bank-fill" style="width:0%"></span></div>
+          <div class="bank__next" id="bank-next"></div>
+        </div>
+        <button type="button" id="btn-record" class="btn btn--primary btn--lg btn--block record-big">はじめてをやった！</button>
+
+        <div class="stat-row">
+          <div class="stat-card"><div class="stat-card__value" id="stat-month">0</div><div class="stat-card__label">今月</div></div>
+          <div class="stat-card"><div class="stat-card__value" id="stat-streak">0</div><div class="stat-card__label">連続（週）</div></div>
+          <div class="stat-card"><div class="stat-card__value" id="stat-cats">0</div><div class="stat-card__label">分野</div></div>
+        </div>
+
+        <div id="quiet-notice" class="notice hidden"></div>
+
+        <div id="rank-card" class="waku-rank section"></div>
+
+        <div class="section" id="memory-section">
+          <div class="section__head">
+            <h3 class="section__title">思い出してみよう</h3>
+            <p class="section__desc">前の「はじめて」を思い出すと、記憶に残りやすくなります</p>
+          </div>
+          <div id="memory-box"></div>
+        </div>
+
+        <div class="section">
+          <div class="section__head">
+            <h3 class="section__title">最近のはじめて</h3>
+          </div>
+          <div id="recent-list" class="record-list"></div>
+        </div>
+      </section>
+
+      <!-- きろく -->
+      <section class="panel hidden" data-panel="log">
+        <div class="section__head">
+          <h2 class="section__title section__title--lg">はじめての記録 <span class="section__count" id="log-count"></span></h2>
+          <p class="section__desc">タップすると、ひとことを書き足したり直したりできます</p>
+        </div>
+        <div id="record-filter" class="filter-chips"></div>
+        <div id="log-list"></div>
+      </section>
+
+      <!-- 図鑑 -->
+      <section class="panel hidden" data-panel="zukan">
+        <div class="section__head">
+          <h2 class="section__title section__title--lg">分野の図鑑 <span class="section__count" id="zukan-count"></span></h2>
+          <p class="section__desc">まだ「はじめて」がない分野は「？？？」。新しい分野で記録すると +30 XP のボーナス</p>
+        </div>
+        <div id="cat-grid" class="cat-grid section"></div>
+
+        <div class="section">
+          <div class="section__head">
+            <h3 class="section__title">新しさのうちわけ</h3>
+          </div>
+          <div id="novelty-row" class="novelty-row"></div>
+        </div>
+      </section>
+
+      <!-- ネタ帳 -->
+      <section class="panel hidden" data-panel="ideas">
+        <div class="section__head">
+          <h2 class="section__title section__title--lg">やってみたいネタ帳 <span class="section__count" id="idea-count"></span></h2>
+          <p class="section__desc">思いついた「やってみたいこと」を書いておき、やったら「やった！」で記録へ</p>
+        </div>
+        <form id="idea-form" class="inline-add idea-form" novalidate>
+          <input type="text" id="input-idea" maxlength="40" placeholder="例：降りたことのない駅で降りる" aria-label="やってみたいこと" />
+          <select id="input-idea-cat" aria-label="分野"></select>
+          <button type="submit" id="btn-idea-add" class="btn btn--primary btn--sm">追加</button>
+        </form>
+        <div id="idea-list" class="idea-list section"></div>
+
+        <div class="section">
+          <div class="section__head">
+            <h3 class="section__title">おすすめのネタ</h3>
+            <p class="section__desc">まだ記録のない分野から出しています。タップでネタ帳に追加</p>
+          </div>
+          <div id="idea-examples" class="filter-chips"></div>
+        </div>
+      </section>
+
+    </main>
+
+    <footer class="footer">
+      <p>© 2026 Yuji Nakamura. All rights reserved.</p>
+      <p><a href="https://apps.yuji-nakamura.com/" target="_blank" rel="noopener">他のアプリを見る →</a></p>
+    </footer>
+
+    <a href="about.html" class="about-btn"><svg viewBox="0 0 64 64" fill="none" stroke="currentColor" stroke-width="3.6" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><circle cx="32" cy="32" r="20"/><circle cx="32" cy="22" r="1.5" fill="currentColor" stroke="none"/><line x1="32" y1="30" x2="32" y2="44"/></svg> アプリについて</a>
+    <button type="button" id="btn-fab" class="fab hidden" aria-label="はじめてを記録する"><svg width="24" height="24" viewBox="0 0 64 64" fill="none" stroke="currentColor" stroke-width="5" stroke-linecap="round" aria-hidden="true"><path d="M32 12 V52"/><path d="M12 32 H52"/></svg></button>
+    <button id="feedback-btn" class="feedback-btn" aria-label="ご意見・ご要望"><svg width="22" height="22" viewBox="0 0 64 64" fill="none" stroke="currentColor" stroke-width="3.2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true" style="vertical-align:-6px"><rect x="8" y="14" width="48" height="30" rx="8"/><path d="M22 44 L14 54 V44"/></svg> ご意見</button>
+  </div>
+
+  <!-- はじめての記録 -->
+  <div id="first-modal-overlay" class="dialog-overlay">
+    <form id="first-form" class="modal" novalidate>
+      <div class="modal__head">
+        <div class="modal__title" id="first-modal-title">はじめてを記録</div>
+        <button type="button" id="btn-first-close" class="modal__close" aria-label="閉じる">&times;</button>
+      </div>
+      <div class="field">
+        <label class="field__label" for="input-first-title">やったこと</label>
+        <input type="text" id="input-first-title" maxlength="40" placeholder="例：はじめてタイ料理を食べた" required />
+        <div id="title-examples" class="filter-chips filter-chips--examples"></div>
+      </div>
+      <div class="field">
+        <span class="field__label">分野</span>
+        <div id="first-cat" class="filter-chips"></div>
+      </div>
+      <div class="field">
+        <span class="field__label">新しさ</span>
+        <div id="first-novelty" class="filter-chips"></div>
+      </div>
+      <div class="field">
+        <label class="field__label" for="input-first-date">やった日</label>
+        <input type="date" id="input-first-date" required />
+      </div>
+      <div class="field">
+        <label class="field__label" for="input-first-note">ひとこと<span class="field__hint">任意・どうだったか、気づいたこと</span></label>
+        <textarea id="input-first-note" maxlength="500" placeholder="例：思ったより辛くなくて、香りがよかった。また別のお店も行ってみたい"></textarea>
+      </div>
+      <div class="modal__actions">
+        <button type="button" id="btn-first-delete" class="btn btn--ghost is-danger hidden modal__actions-left">削除</button>
+        <button type="button" id="btn-first-cancel" class="btn btn--ghost">キャンセル</button>
+        <button type="submit" id="btn-first-submit" class="btn btn--primary">貯金する</button>
+      </div>
+    </form>
+  </div>
+
+  <!-- 確認ダイアログ（カスタムUI） -->
+  <div id="confirm-dialog-overlay" class="dialog-overlay">
+    <div class="dialog">
+      <div class="dialog__title" id="confirm-dialog-title">削除しますか？</div>
+      <div class="dialog__text" id="confirm-dialog-text">削除すると元に戻せません。</div>
+      <div class="dialog__actions">
+        <button id="btn-confirm-cancel" class="btn btn--ghost">キャンセル</button>
+        <button id="btn-confirm-ok" class="btn btn--danger">削除する</button>
+      </div>
+    </div>
+  </div>
+
+  <!-- 要望送信モーダル -->
+  <div id="feedback-modal-overlay" class="dialog-overlay">
+    <div class="modal">
+      <div class="modal__head">
+        <div class="modal__title">ご意見・ご要望</div>
+        <button id="btn-feedback-close" class="modal__close" aria-label="閉じる">&times;</button>
+      </div>
+      <textarea id="input-feedback-message" rows="5" maxlength="2000" placeholder="ご意見・ご要望・バグ報告など、なんでもどうぞ"></textarea>
+      <div class="modal__actions">
+        <button id="btn-feedback-send" class="btn btn--primary">送信する</button>
+      </div>
+      <p class="modal__note">送信内容は開発者に届きます。個人情報は入力しないでください。</p>
+    </div>
+  </div>
+
+  <div id="toast" class="toast" role="status" aria-live="polite"></div>
+
+  <script src="js/main.js"></script>
+</body>
+</html>

@@ -1,0 +1,21 @@
+/** 新しさの度合い（data.ts の NOVELTY の key） */
+export type Novelty = 'small' | 'big' | 'life';
+
+/** はじめての記録（Firestore: users/{uid}/firsts） */
+export interface First {
+  id: string;
+  title: string;
+  category: string; // CATEGORIES の key
+  novelty: Novelty;
+  date: string; // YYYY-MM-DD
+  note: string;
+  createdAt: number;
+}
+
+/** やってみたいことのネタ帳（Firestore: users/{uid}/ideas） */
+export interface Idea {
+  id: string;
+  text: string;
+  category: string; // CATEGORIES の key（空文字 = 指定なし）
+  createdAt: number;
+}

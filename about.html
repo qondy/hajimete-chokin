@@ -1,0 +1,301 @@
+<!doctype html>
+<html lang="ja">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>脳にはじめて貯金 — 機能紹介</title>
+<meta name="description" content="新しいことをやったら記録して、「はじめて」を貯金のように積み上げるアプリ。好奇心レベル、節目のお祝い、分野の図鑑、思い出しカード、やってみたいネタ帳。">
+<link rel="icon" type="image/svg+xml" href="favicon.svg">
+<link rel="apple-touch-icon" href="apple-touch-icon.png">
+<link rel="manifest" href="manifest.json">
+<meta name="theme-color" content="#8e44ad">
+<meta property="og:title" content="脳にはじめて貯金 — 機能紹介">
+<meta property="og:image" content="https://hajimete-chokin.vercel.app/ogp.png">
+<meta name="twitter:card" content="summary_large_image">
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link href="https://fonts.googleapis.com/css2?family=Noto+Sans+JP:wght@400;500;700;800&display=swap" rel="stylesheet">
+<style>
+  :root {
+    --c1: #8e44ad;
+    --c2: #7d3c98;
+  }
+  * { box-sizing: border-box; }
+  body {
+    margin: 0;
+    font-family: -apple-system, BlinkMacSystemFont, 'Hiragino Sans', 'Noto Sans JP', sans-serif;
+    background: #1a1a1a;
+    color: #ececec;
+    line-height: 1.7;
+  }
+  a { color: inherit; text-decoration: none; }
+  .topbar {
+    max-width: 880px;
+    margin: 0 auto;
+    padding: 24px 20px 0;
+  }
+  .back-link {
+    display: inline-flex;
+    align-items: center;
+    gap: 6px;
+    font-size: 15px;
+    color: #9a9a9a;
+    transition: color .15s ease;
+  }
+  .back-link:hover { color: #fff; }
+
+  .hero {
+    position: relative;
+    overflow: hidden;
+    background: var(--c1);
+    margin: 24px 20px 0;
+    border-radius: 24px;
+    padding: 64px 24px;
+    text-align: center;
+  }
+  .hero::before, .hero::after {
+    content: "";
+    position: absolute;
+    border-radius: 50%;
+    background: #ffffff;
+    opacity: 0.07;
+    filter: blur(10px);
+  }
+  .hero::before { width: 240px; height: 240px; top: -80px; left: -60px; }
+  .hero::after { width: 300px; height: 300px; bottom: -120px; right: -80px; }
+  .badge {
+    position: relative;
+    width: 128px;
+    height: 128px;
+    margin: 0 auto 24px;
+    border-radius: 50%;
+    background: rgba(255,255,255,0.94);
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    color: var(--c1);
+    box-shadow: 0 0 0 14px rgba(255,255,255,0.14);
+  }
+  .category-pill {
+    position: relative;
+    display: inline-block;
+    background: rgba(255,255,255,0.18);
+    color: #fff;
+    font-size: 13px;
+    font-weight: 600;
+    padding: 6px 16px;
+    border-radius: 999px;
+    margin-bottom: 16px;
+  }
+  .hero h1 {
+    position: relative;
+    margin: 0 0 12px;
+    font-size: clamp(28px, 5vw, 40px);
+    font-weight: 800;
+    color: #fff;
+  }
+  .hero p.tagline {
+    position: relative;
+    margin: 0 auto 32px;
+    max-width: 520px;
+    font-size: 17px;
+    color: rgba(255,255,255,0.88);
+  }
+  .cta {
+    position: relative;
+    display: inline-block;
+    background: #fff;
+    color: #1a1a1a;
+    font-weight: 700;
+    font-size: 16px;
+    padding: 14px 36px;
+    border-radius: 999px;
+    box-shadow: 0 8px 24px rgba(0,0,0,0.25);
+    transition: transform .15s ease;
+  }
+  .cta:hover { transform: translateY(-2px); }
+
+  .features {
+    max-width: 880px;
+    margin: 56px auto 0;
+    padding: 0 20px;
+  }
+  .features h2 {
+    font-size: 22px;
+    font-weight: 700;
+    margin: 0 0 24px;
+    color: #fff;
+  }
+  .feature-grid {
+    display: grid;
+    grid-template-columns: repeat(auto-fit, minmax(220px, 1fr));
+    gap: 16px;
+  }
+  .feature-card {
+    background: #231a29;
+    border: 1px solid #42304f;
+    border-radius: 16px;
+    padding: 24px;
+  }
+  .feature-icon {
+    color: var(--c1);
+    font-size: 28px;
+    margin-bottom: 12px;
+  }
+  .feature-title {
+    font-size: 16px;
+    font-weight: 700;
+    margin: 0 0 8px;
+    color: #fff;
+  }
+  .feature-desc {
+    font-size: 15px;
+    color: #dccde6;
+    margin: 0;
+  }
+
+  .steps {
+    max-width: 880px;
+    margin: 40px auto 0;
+    padding: 0 20px;
+  }
+  .steps h2 {
+    font-size: 22px;
+    font-weight: 700;
+    margin: 0 0 20px;
+    color: #fff;
+  }
+  .step {
+    display: flex;
+    gap: 16px;
+    align-items: flex-start;
+    padding: 14px 0;
+    border-top: 1px solid #42304f;
+  }
+  .step:first-of-type { border-top: 0; }
+  .step-num {
+    flex-shrink: 0;
+    width: 28px;
+    height: 28px;
+    border-radius: 50%;
+    background: var(--c1);
+    color: #fff;
+    font-size: 14px;
+    font-weight: 700;
+    display: flex;
+    align-items: center;
+    justify-content: center;
+  }
+  .step p { margin: 0; font-size: 15px; color: #e3d6ec; }
+  .step strong { color: #fff; }
+
+  .note {
+    max-width: 880px;
+    margin: 24px auto 0;
+    padding: 0 20px;
+    font-size: 13px;
+    color: #bba7c9;
+  }
+
+  .footer-cta {
+    max-width: 880px;
+    margin: 56px auto 0;
+    padding: 0 20px 64px;
+    text-align: center;
+  }
+  .footer-cta .cta {
+    background: var(--c1);
+    color: #fff;
+    box-shadow: none;
+  }
+  .footer-links {
+    margin-top: 20px;
+    font-size: 13px;
+    color: #bba7c9;
+  }
+  .footer-links a { color: #9a9a9a; }
+  .footer-links a:hover { color: #fff; }
+</style>
+</head>
+<body>
+  <div class="topbar">
+    <a class="back-link" href="https://apps.yuji-nakamura.com/">← アプリ一覧に戻る</a>
+  </div>
+
+  <section class="hero">
+    <span class="category-pill">健康</span>
+    <div class="badge"><svg width="72" height="72" viewBox="0 0 64 64" fill="none" stroke="currentColor" stroke-width="3.2" stroke-linecap="round" stroke-linejoin="round"><path d="M30 13 C25 9 17 11 16 18 C10 19 8 26 11 31 C7 35 9 43 15 45 C16 51 24 54 30 50 Z"/><path d="M34 13 C39 9 47 11 48 18 C54 19 56 26 53 31 C57 35 55 43 49 45 C48 51 40 54 34 50 Z"/><path d="M17 27 C21 26 24 28 24 32"/><path d="M47 27 C43 26 40 28 40 32"/><path d="M21 39 C24 38 27 40 27 43"/><path d="M43 39 C40 38 37 40 37 43"/></svg></div>
+    <h1>脳にはじめて貯金</h1>
+    <p class="tagline">いつもと同じ毎日に、小さな「はじめて」をひとつ。新しいことをやったら記録して、貯金のように積み上げましょう。増えていく数と育つレベルで、続ける楽しさと達成感を味わえます。</p>
+    <a class="cta" href="https://hajimete-chokin.vercel.app">アプリを使ってみる →</a>
+  </section>
+
+  <section class="features">
+    <h2>できること</h2>
+    <div class="feature-grid">
+      <div class="feature-card">
+        <div class="feature-icon"><svg width="30" height="30" viewBox="0 0 64 64" fill="none" stroke="currentColor" stroke-width="3.2" stroke-linecap="round" stroke-linejoin="round"><path d="M14 34 L26 46 L50 18"/></svg></div>
+        <h3 class="feature-title">やったら、すぐ貯金</h3>
+        <p class="feature-desc">新しいことをやったら「はじめてをやった！」から。やったこと・分野・新しさ（ちょっと新しい／かなり新しい／人生初）を選ぶだけで記録できます。</p>
+      </div>
+      <div class="feature-card">
+        <div class="feature-icon"><svg width="30" height="30" viewBox="0 0 64 64" fill="none" stroke="currentColor" stroke-width="3.2" stroke-linecap="round" stroke-linejoin="round"><rect x="10" y="22" width="44" height="30" rx="6"/><path d="M24 22 V16 H40 V22"/><path d="M26 36 H38"/></svg></div>
+        <h3 class="feature-title">はじめて貯金と節目のお祝い</h3>
+        <p class="feature-desc">これまでの「はじめて」が貯金のように積み上がります。1個目・10個目・30個目・100個目…と節目に届くと、紙吹雪でお祝い。次の節目まであと何個かも見えます。</p>
+      </div>
+      <div class="feature-card">
+        <div class="feature-icon"><svg width="30" height="30" viewBox="0 0 64 64" fill="none" stroke="currentColor" stroke-width="3.2" stroke-linecap="round" stroke-linejoin="round"><path d="M32 8 L38 22 L54 24 L42 34 L46 50 L32 42 L18 50 L22 34 L10 24 L26 22 Z"/></svg></div>
+        <h3 class="feature-title">好奇心レベルが育つ</h3>
+        <p class="feature-desc">新しさに応じて経験値が貯まり、「はじめの一歩」から「はじめての達人」「永遠の初心者」へとレベルが上がります。新しい分野に挑戦するとボーナスも。</p>
+      </div>
+      <div class="feature-card">
+        <div class="feature-icon"><svg width="30" height="30" viewBox="0 0 64 64" fill="none" stroke="currentColor" stroke-width="3.2" stroke-linecap="round" stroke-linejoin="round"><rect x="10" y="10" width="44" height="44" rx="4"/><path d="M10 32 H54"/><path d="M32 10 V54"/></svg></div>
+        <h3 class="feature-title">分野の図鑑</h3>
+        <p class="feature-desc">食べもの・場所・人・学び・道具・体を動かす・つくる・文化など12の分野。まだ挑戦していない分野は「？？？」で表示され、次に広げる方向がわかります。</p>
+      </div>
+      <div class="feature-card">
+        <div class="feature-icon"><svg width="30" height="30" viewBox="0 0 64 64" fill="none" stroke="currentColor" stroke-width="3.2" stroke-linecap="round" stroke-linejoin="round"><circle cx="32" cy="32" r="22"/><path d="M32 18 V32 L42 38"/></svg></div>
+        <h3 class="feature-title">思い出してみよう</h3>
+        <p class="feature-desc">1週間前・1か月前・半年前・1年前の「はじめて」を表示。どんなだったかを思い出してから、当時のひとことを見返せます。</p>
+      </div>
+      <div class="feature-card">
+        <div class="feature-icon"><svg width="30" height="30" viewBox="0 0 64 64" fill="none" stroke="currentColor" stroke-width="3.2" stroke-linecap="round" stroke-linejoin="round"><path d="M14 10 H44 L50 16 V54 H14 Z"/><path d="M22 26 H42"/><path d="M22 36 H42"/><path d="M22 46 H34"/></svg></div>
+        <h3 class="feature-title">やってみたいネタ帳</h3>
+        <p class="feature-desc">思いついた「やってみたいこと」をストック。やったら「やった！」でそのまま記録へ。まだ挑戦していない分野のおすすめネタも出てきます。</p>
+      </div>
+      <div class="feature-card">
+        <div class="feature-icon"><svg width="30" height="30" viewBox="0 0 64 64" fill="none" stroke="currentColor" stroke-width="3.2" stroke-linecap="round" stroke-linejoin="round"><path d="M32 12 V36"/><circle cx="32" cy="48" r="2.5" fill="currentColor" stroke="none"/></svg></div>
+        <h3 class="feature-title">マンネリのお知らせ</h3>
+        <p class="feature-desc">1週間ほど記録がないと「最近、はじめてが少なめです」とお知らせ。ネタ帳から次のはじめてを選べます。</p>
+      </div>
+    </div>
+  </section>
+
+  <section class="steps">
+    <h2>使い方</h2>
+    <div class="step">
+      <span class="step-num">1</span>
+      <p><strong>Googleでログイン</strong>：記録はあなた専用の領域に保存され、スマホとパソコンで同じデータを見られます。</p>
+    </div>
+    <div class="step">
+      <span class="step-num">2</span>
+      <p><strong>新しいことをやってみる</strong>：いつもと違う道で帰る、はじめてのお店に入る、知らない分野の本を読む。小さなことで大丈夫です。</p>
+    </div>
+    <div class="step">
+      <span class="step-num">3</span>
+      <p><strong>「はじめてをやった！」で貯金</strong>：やったこと・分野・新しさを選んで記録。ひとことを残しておくと、あとで思い出すときの手がかりになります。</p>
+    </div>
+    <div class="step">
+      <span class="step-num">4</span>
+      <p><strong>ときどき思い出す</strong>：「きょう」の画面の「思い出してみよう」で、前のはじめてを振り返りましょう。</p>
+    </div>
+  </section>
+
+  <p class="note">※ このアプリは新しいことに取り組む習慣づくりを応援するもので、医学的な効果を保証するものではありません。お題を引いてから挑戦したいときは、姉妹アプリ「レアドロップ日和」もどうぞ。</p>
+
+  <section class="footer-cta">
+    <a class="cta" href="https://hajimete-chokin.vercel.app">今すぐ使ってみる →</a>
+    <p class="footer-links"><a href="https://apps.yuji-nakamura.com/">他のアプリも見る</a></p>
+  </section>
+</body>
+</html>

@@ -1,0 +1,43 @@
+// Colors — ウィステリア（脳の紫。OGPサムネイルと統一）
+$color-bg: #f8f4fb;
+$color-surface: #ffffff;
+$color-surface-2: #f0e8f5;
+$color-surface-3: #e2d2ec;
+$color-primary: #8e44ad;
+$color-primary-hover: #7d3c98;
+$color-primary-ink: #7d3c98; // 白地の上で文字として使う濃い紫
+$color-primary-soft: #f3e9f8;
+$color-danger: #dc2626;
+$color-text: #1d1d1f;
+$color-text-muted: #5e5866;
+$color-border: #e6dcee;
+
+// 状態の色（primaryには追従させない）
+$color-warn: #9a5b00;
+$color-warn-soft: #fff3d6;
+
+// Typography
+$font-family: -apple-system, BlinkMacSystemFont, 'Hiragino Sans', 'Noto Sans JP', sans-serif;
+$font-size-xs: 12px;
+$font-size-sm: 14px;
+$font-size-base: 16px;
+$font-size-lg: 18px;
+$font-size-xl: 22px;
+$font-size-2xl: 28px;
+
+// Spacing
+$spacing-xs: 4px;
+$spacing-sm: 8px;
+$spacing-md: 16px;
+$spacing-lg: 24px;
+$spacing-xl: 32px;
+$spacing-2xl: 48px;
+
+// Border radius
+$radius-sm: 6px;
+$radius-md: 10px;
+$radius-lg: 16px;
+
+// Breakpoints
+$bp-mobile: 480px;
+$bp-tablet: 768px;

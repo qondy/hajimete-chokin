@@ -1,0 +1,5 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 1200 630">
+  <rect width="1200" height="630" fill="#8e44ad"/>
+  <g transform="translate(600 240) scale(3.6) translate(-32 -32)" fill="none" stroke="#ffffff" stroke-width="3.2" stroke-linecap="round" stroke-linejoin="round"><path d="M30 13 C25 9 17 11 16 18 C10 19 8 26 11 31 C7 35 9 43 15 45 C16 51 24 54 30 50 Z"/><path d="M34 13 C39 9 47 11 48 18 C54 19 56 26 53 31 C57 35 55 43 49 45 C48 51 40 54 34 50 Z"/><path d="M17 27 C21 26 24 28 24 32"/><path d="M47 27 C43 26 40 28 40 32"/><path d="M21 39 C24 38 27 40 27 43"/><path d="M43 39 C40 38 37 40 37 43"/></g>
+  <text x="600" y="480" font-size="76" font-weight="600" text-anchor="middle" fill="#ffffff" font-family="-apple-system, 'Hiragino Sans', 'Noto Sans JP', sans-serif" letter-spacing="-2">脳にはじめて貯金</text>
+</svg>

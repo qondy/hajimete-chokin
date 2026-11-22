@@ -1,0 +1,691 @@
+import { User } from 'firebase/auth';
+import { onAuthChange, loginWithGoogle, logout } from './auth';
+import { showToast, openOverlay, closeOverlay, textEl, button } from './ui';
+import { submitFeedback } from './feedback';
+import { todayKey, labelOf, monthKey } from './dates';
+import {
+  subscribeFirsts, subscribeIdeas, createFirst, updateFirst, deleteFirst, createIdea, deleteIdea,
+  MAX_IDEA, MAX_IDEAS, FirstInput,
+} from './store';
+import {
+  curiosityRank, exploredCategories, monthCount, weekStreak, daysSinceLast, nextMilestone,
+  reachedMilestone, pickMemory, countByCategory, firstDateOf,
+} from './stats';
+import {
+  CATEGORIES, NOVELTY, NEW_CATEGORY_XP, QUIET_DAYS, TITLE_EXAMPLES, MILESTONES,
+  categoryById, categoryLabel, noveltyOf,
+} from './data';
+import { First, Idea } from './types';
+import { initClickTracking, track } from './analytics';
+import { initTextareas, autoGrow, renderMemoView } from './memo-ui';
+import { renderRankCard, announceRankUp, celebrate, showPopup } from './wakuwaku';
+
+initClickTracking();
+
+// ============================================================
+// DOM
+// ============================================================
+const $ = <T extends HTMLElement>(id: string): T => document.getElementById(id) as T;
+
+const loginScreen = $('login-screen');
+const appEl = $('app');
+const userInfo = $('user-info');
+const userAvatar = $<HTMLImageElement>('user-avatar');
+const userName = $('user-name');
+const btnGoogleLogin = $<HTMLButtonElement>('btn-google-login');
+const btnLogout = $<HTMLButtonElement>('btn-logout');
+
+const tabButtons = Array.from(document.querySelectorAll<HTMLButtonElement>('.tabs__btn'));
+const panels = Array.from(document.querySelectorAll<HTMLElement>('.panel'));
+const btnFab = $<HTMLButtonElement>('btn-fab');
+
+const firstOverlay = $('first-modal-overlay');
+const firstForm = $<HTMLFormElement>('first-form');
+const inputFirstTitle = $<HTMLInputElement>('input-first-title');
+const inputFirstDate = $<HTMLInputElement>('input-first-date');
+const inputFirstNote = $<HTMLTextAreaElement>('input-first-note');
+const btnFirstDelete = $<HTMLButtonElement>('btn-first-delete');
+const btnFirstSubmit = $<HTMLButtonElement>('btn-first-submit');
+
+const inputIdea = $<HTMLInputElement>('input-idea');
+const inputIdeaCat = $<HTMLSelectElement>('input-idea-cat');
+const btnIdeaAdd = $<HTMLButtonElement>('btn-idea-add');
+
+const confirmOverlay = $('confirm-dialog-overlay');
+const btnConfirmOk = $<HTMLButtonElement>('btn-confirm-ok');
+
+const feedbackOverlay = $('feedback-modal-overlay');
+const inputFeedbackMessage = $<HTMLTextAreaElement>('input-feedback-message');
+const btnFeedbackSend = $<HTMLButtonElement>('btn-feedback-send');
+
+// ============================================================
+// State
+// ============================================================
+type View = 'home' | 'log' | 'zukan' | 'ideas';
+const VIEWS: View[] = ['home', 'log', 'zukan', 'ideas'];
+
+const state = {
+  uid: null as string | null,
+  firsts: [] as First[],
+  ideas: [] as Idea[],
+  loaded: false,
+  view: 'home' as View,
+  logFilter: 'all',
+  memoryOpenId: '',
+  pending: new Set<string>(),
+  confirmAction: null as null | (() => Promise<void>),
+  unsubscribers: [] as (() => void)[],
+  editingId: null as string | null,
+  fromIdeaId: null as string | null,
+  formCategory: '',
+  formNovelty: 'small',
+};
+
+// ============================================================
+// Helpers
+// ============================================================
+/** 二重送信を防ぎつつ、失敗時はトーストで知らせる */
+async function run(key: string, task: () => Promise<void>, errorMessage: string): Promise<boolean> {
+  if (state.pending.has(key)) return false;
+  state.pending.add(key);
+  renderAll();
+  try {
+    await task();
+    return true;
+  } catch (err) {
+    console.error(err);
+    showToast(errorMessage);
+    return false;
+  } finally {
+    state.pending.delete(key);
+    renderAll();
+  }
+}
+
+function askConfirm(title: string, text: string, okLabel: string, action: () => Promise<void>): void {
+  $('confirm-dialog-title').textContent = title;
+  $('confirm-dialog-text').textContent = text;
+  btnConfirmOk.textContent = okLabel;
+  state.confirmAction = action;
+  openOverlay(confirmOverlay);
+}
+
+function el(tag: string, className: string, children: (Node | null)[] = []): HTMLElement {
+  const e = document.createElement(tag);
+  if (className) e.className = className;
+  children.forEach((c) => { if (c) e.appendChild(c); });
+  return e;
+}
+
+function emptyState(text: string, action?: HTMLElement): HTMLElement {
+  const box = el('div', 'empty-state', [textEl('p', '', text)]);
+  if (action) box.appendChild(action);
+  return box;
+}
+
+/** 単一選択のチップ */
+function renderChips(box: HTMLElement, options: { key: string; label: string }[], selected: string, onPick: (key: string) => void): void {
+  box.replaceChildren(...options.map((o) => {
+    const b = button(o.label, `chip${o.key === selected ? ' is-active' : ''}`, () => onPick(o.key));
+    b.setAttribute('aria-pressed', String(o.key === selected));
+    return b;
+  }));
+}
+
+// ============================================================
+// 画面切り替え
+// ============================================================
+function switchView(view: View): void {
+  state.view = view;
+  tabButtons.forEach((b) => {
+    const active = b.dataset.tab === view;
+    b.classList.toggle('is-active', active);
+    b.setAttribute('aria-selected', String(active));
+  });
+  panels.forEach((p) => p.classList.toggle('hidden', p.dataset.panel !== view));
+  renderAll();
+  window.scrollTo({ top: 0 });
+}
+
+// ============================================================
+// 記録カード（きょう・きろくで共通）
+// ============================================================
+function recordCard(f: First): HTMLElement {
+  const card = el('button', 'record-card', [
+    el('span', 'record-card__head', [
+      textEl('span', 'record-card__date', labelOf(f.date)),
+      textEl('span', 'record-card__cat', categoryLabel(f.category)),
+      textEl('span', `pill${f.novelty === 'small' ? '' : ' pill--primary'}`, noveltyOf(f.novelty).label),
+    ]),
+    textEl('span', 'record-card__title', f.title),
+    f.note ? textEl('span', 'record-card__note', f.note) : textEl('span', 'record-card__add', 'タップして、ひとことを残す'),
+  ]);
+  (card as HTMLButtonElement).type = 'button';
+  card.addEventListener('click', () => openFirstModal(f, null));
+  return card;
+}
+
+// ============================================================
+// きょう
+// ============================================================
+function renderHome(): void {
+  const total = state.firsts.length;
+  $('bank-total').textContent = String(total);
+  const next = nextMilestone(total);
+  const prevIdx = MILESTONES.filter((m) => m <= total);
+  const prev = prevIdx.length ? prevIdx[prevIdx.length - 1] : 0;
+  const ratio = next ? (total - prev) / (next - prev) : 1;
+  $('bank-fill').style.width = `${Math.round(ratio * 100)}%`;
+  $('bank-next').textContent = next
+    ? `次の節目「${next}個」まで あと${next - total}個`
+    : 'すべての節目を達成しました。これからも、はじめてを。';
+
+  const t = new Date();
+  $('stat-month').textContent = String(monthCount(state.firsts, monthKey(t.getFullYear(), t.getMonth())));
+  $('stat-streak').textContent = String(weekStreak(state.firsts));
+  $('stat-cats').textContent = `${exploredCategories(state.firsts).size}/${CATEGORIES.length}`;
+
+  renderQuietNotice();
+
+  const rank = curiosityRank(state.firsts);
+  renderRankCard($('rank-card'), rank, `ちょっと新しい10・かなり新しい20・人生初40・新しい分野+${NEW_CATEGORY_XP}`);
+  if (state.uid) {
+    announceRankUp(`hajimete-chokin:rank:${state.uid}`, rank, state.loaded, 'はじめてを重ねるほど、好奇心のレベルが上がっていきます。');
+  }
+
+  renderMemory();
+
+  const recent = state.firsts.slice(0, 5);
+  const recentList = $('recent-list');
+  if (!state.loaded) {
+    recentList.replaceChildren(textEl('p', 'loading', '読み込み中…'));
+  } else if (recent.length === 0) {
+    recentList.replaceChildren(emptyState(
+      '新しいことをやったら「はじめてをやった！」から記録しましょう。\n小さなことでも、ひとつの貯金です。',
+    ));
+  } else {
+    recentList.replaceChildren(...recent.map(recordCard));
+  }
+}
+
+function renderQuietNotice(): void {
+  const box = $('quiet-notice');
+  const days = daysSinceLast(state.firsts);
+  if (!state.loaded || days === null || days < QUIET_DAYS) {
+    box.classList.add('hidden');
+    return;
+  }
+  const idea = state.ideas[0];
+  const actions = el('div', 'notice__actions', [
+    idea
+      ? button(`ネタ帳から「${idea.text}」`, 'btn btn--primary btn--sm', () => openFirstModal(null, idea))
+      : button('ネタ帳を見る', 'btn btn--primary btn--sm', () => switchView('ideas')),
+  ]);
+  box.replaceChildren(
+    textEl('div', 'notice__title', '最近、はじめてが少なめです'),
+    textEl('p', 'notice__text', `最後の記録から${days}日たちました。いつもと違う道で帰る、などの小さなことでも大丈夫です。`),
+    actions,
+  );
+  box.classList.remove('hidden');
+}
+
+function renderMemory(): void {
+  const box = $('memory-box');
+  const memory = state.loaded ? pickMemory(state.firsts) : null;
+  if (!memory) {
+    box.replaceChildren(textEl('p', 'muted-text', '1週間以上前の記録がたまると、ここで「あのときのはじめて」を思い出せます'));
+    return;
+  }
+  const f = memory.first;
+  const open = state.memoryOpenId === f.id;
+  const children: HTMLElement[] = [
+    textEl('div', 'memory__label', memory.label),
+    textEl('div', 'memory__title', f.title),
+    textEl('div', 'memory__meta', `${labelOf(f.date)}・${categoryLabel(f.category)}`),
+  ];
+  if (!open) {
+    children.push(
+      textEl('p', 'memory__q', 'どんなだったか、思い出せますか？ 少し考えてから見てみましょう'),
+      button('思い出した！ ひとことを見る', 'btn btn--ghost btn--sm', () => {
+        state.memoryOpenId = f.id;
+        track('memory_reveal');
+        renderMemory();
+      }),
+    );
+  } else if (f.note) {
+    const note = el('div', 'memory__note');
+    renderMemoView(note, f.note);
+    children.push(note);
+  } else {
+    children.push(
+      textEl('p', 'memory__q', 'ひとことは残っていません。いま思い出したことを書き足しておきましょう'),
+      button('ひとことを書く', 'btn btn--ghost btn--sm', () => openFirstModal(f, null)),
+    );
+  }
+  box.replaceChildren(el('div', 'memory', children));
+}
+
+// ============================================================
+// きろく
+// ============================================================
+function renderLog(): void {
+  const filterOptions = [{ key: 'all', label: 'すべて' }, ...CATEGORIES
+    .filter((c) => state.firsts.some((f) => f.category === c.key))
+    .map((c) => ({ key: c.key, label: c.label }))];
+  if (!filterOptions.some((o) => o.key === state.logFilter)) state.logFilter = 'all';
+  renderChips($('record-filter'), filterOptions, state.logFilter, (key) => {
+    state.logFilter = key;
+    renderLog();
+  });
+
+  const list = state.logFilter === 'all' ? state.firsts : state.firsts.filter((f) => f.category === state.logFilter);
+  $('log-count').textContent = `${list.length}個`;
+  const box = $('log-list');
+  if (!state.loaded) {
+    box.replaceChildren(textEl('p', 'loading', '読み込み中…'));
+    return;
+  }
+  if (list.length === 0) {
+    box.replaceChildren(emptyState(
+      'まだ記録はありません。',
+      button('はじめてを記録', 'btn btn--primary', () => openFirstModal(null, null)),
+    ));
+    return;
+  }
+  const groups = new Map<string, First[]>();
+  list.forEach((f) => {
+    const key = f.date.slice(0, 7);
+    groups.set(key, [...(groups.get(key) ?? []), f]);
+  });
+  const nodes: HTMLElement[] = [];
+  groups.forEach((items, key) => {
+    const [y, m] = key.split('-').map(Number);
+    const head = el('h3', 'month-head', [document.createTextNode(`${y}年${m}月`), textEl('span', '', `${items.length}個`)]);
+    nodes.push(head, el('div', 'record-list', items.map(recordCard)));
+  });
+  box.replaceChildren(...nodes);
+}
+
+// ============================================================
+// 図鑑
+// ============================================================
+function renderZukan(): void {
+  const counts = countByCategory(state.firsts);
+  const explored = exploredCategories(state.firsts);
+  $('zukan-count').textContent = `${explored.size}/${CATEGORIES.length}`;
+  $('cat-grid').replaceChildren(...CATEGORIES.map((c) => {
+    const n = counts.get(c.key) ?? 0;
+    if (n === 0) {
+      return el('div', 'cat-item', [
+        textEl('span', 'cat-item__name', '？？？'),
+        textEl('span', 'cat-item__meta', `ヒント：${c.hint}`),
+      ]);
+    }
+    const item = el('button', 'cat-item is-got', [
+      textEl('span', 'cat-item__name', c.label),
+      textEl('span', 'cat-item__count', `${n}個`),
+      textEl('span', 'cat-item__meta', `第1号 ${labelOf(firstDateOf(state.firsts, c.key))}`),
+    ]);
+    (item as HTMLButtonElement).type = 'button';
+    item.addEventListener('click', () => {
+      state.logFilter = c.key;
+      switchView('log');
+    });
+    return item;
+  }));
+
+  $('novelty-row').replaceChildren(...NOVELTY.map((n) => el('div', 'stat-card', [
+    textEl('div', 'stat-card__value', String(state.firsts.filter((f) => f.novelty === n.key).length)),
+    textEl('div', 'stat-card__label', n.label),
+  ])));
+}
+
+// ============================================================
+// ネタ帳
+// ============================================================
+function renderIdeas(): void {
+  $('idea-count').textContent = state.ideas.length ? `${state.ideas.length}個` : '';
+  btnIdeaAdd.disabled = state.pending.has('idea-add');
+  const list = $('idea-list');
+  if (!state.loaded) {
+    list.replaceChildren(textEl('p', 'loading', '読み込み中…'));
+  } else if (state.ideas.length === 0) {
+    list.replaceChildren(textEl('p', 'muted-text', 'まだネタはありません。下のおすすめからも追加できます'));
+  } else {
+    list.replaceChildren(...state.ideas.map((idea) => {
+      const done = button('やった！', 'btn btn--primary btn--sm', () => openFirstModal(null, idea));
+      const remove = button('消す', 'btn btn--ghost btn--sm', () => {
+        askConfirm('ネタを消しますか？', `「${idea.text}」をネタ帳から消します。元に戻せません。`, '消す', async () => {
+          const uid = state.uid;
+          if (!uid) return;
+          await run(`idea-del:${idea.id}`, () => deleteIdea(uid, idea.id), '削除に失敗しました');
+        });
+      });
+      remove.disabled = state.pending.has(`idea-del:${idea.id}`);
+      return el('div', 'idea', [
+        el('div', 'idea__body', [
+          textEl('span', 'idea__text', idea.text),
+          idea.category ? textEl('span', 'idea__cat', categoryLabel(idea.category)) : null,
+        ]),
+        done,
+        remove,
+      ]);
+    }));
+  }
+
+  // まだ記録のない分野のおすすめを優先し、足りなければ他の分野からも出す
+  const explored = exploredCategories(state.firsts);
+  const existing = new Set(state.ideas.map((i) => i.text));
+  const ordered = [...CATEGORIES.filter((c) => !explored.has(c.key)), ...CATEGORIES.filter((c) => explored.has(c.key))];
+  const examples = ordered.flatMap((c) => c.examples.map((text) => ({ text, cat: c.key })))
+    .filter((e) => !existing.has(e.text)).slice(0, 12);
+  $('idea-examples').replaceChildren(...examples.map((e) => button(`＋ ${e.text}`, 'chip chip--example', () => { void addIdea(e.text, e.cat); })));
+}
+
+async function addIdea(text: string, category: string): Promise<boolean> {
+  const uid = state.uid;
+  const value = text.trim().slice(0, MAX_IDEA);
+  if (!uid) return false;
+  if (!value) {
+    showToast('やってみたいことを入力してください');
+    return false;
+  }
+  if (state.ideas.length >= MAX_IDEAS) {
+    showToast(`ネタ帳は${MAX_IDEAS}個までです`);
+    return false;
+  }
+  const ok = await run('idea-add', async () => {
+    await createIdea(uid, value, category);
+    track('idea_add');
+  }, '追加に失敗しました');
+  if (ok) showToast('ネタ帳に追加しました');
+  return ok;
+}
+
+// ============================================================
+// 記録モーダル
+// ============================================================
+function renderFormChips(): void {
+  renderChips($('first-cat'), CATEGORIES, state.formCategory, (key) => {
+    state.formCategory = key;
+    renderFormChips();
+  });
+  renderChips($('first-novelty'), NOVELTY, state.formNovelty, (key) => {
+    state.formNovelty = key;
+    renderFormChips();
+  });
+}
+
+function openFirstModal(f: First | null, idea: Idea | null): void {
+  state.editingId = f?.id ?? null;
+  state.fromIdeaId = idea?.id ?? null;
+  $('first-modal-title').textContent = f ? '記録を編集' : 'はじめてを記録';
+  inputFirstTitle.value = f?.title ?? idea?.text ?? '';
+  inputFirstDate.value = f?.date ?? todayKey();
+  inputFirstDate.max = todayKey();
+  inputFirstNote.value = f?.note ?? '';
+  state.formCategory = f?.category ?? idea?.category ?? '';
+  state.formNovelty = f?.novelty ?? 'small';
+  btnFirstDelete.classList.toggle('hidden', !f);
+  btnFirstSubmit.textContent = f ? '保存する' : '貯金する';
+  $('title-examples').replaceChildren(...(f || idea ? [] : TITLE_EXAMPLES.map((text) => button(text, 'chip chip--example', () => {
+    inputFirstTitle.value = text;
+  }))));
+  renderFormChips();
+  openOverlay(firstOverlay);
+  autoGrow(inputFirstNote);
+  if (!f) window.setTimeout(() => inputFirstTitle.focus(), 50);
+}
+
+firstForm.addEventListener('submit', async (e) => {
+  e.preventDefault();
+  const uid = state.uid;
+  if (!uid) return;
+  const input: FirstInput = {
+    title: inputFirstTitle.value,
+    category: state.formCategory,
+    novelty: state.formNovelty,
+    date: inputFirstDate.value,
+    note: inputFirstNote.value,
+  };
+  if (!input.title.trim()) {
+    showToast('やったことを入力してください');
+    return;
+  }
+  if (!categoryById(input.category)) {
+    showToast('分野を選んでください');
+    return;
+  }
+  if (!/^\d{4}-\d{2}-\d{2}$/.test(input.date) || input.date > todayKey()) {
+    showToast('やった日を正しく入力してください');
+    return;
+  }
+  const editingId = state.editingId;
+  const fromIdeaId = state.fromIdeaId;
+  const before = state.firsts.length;
+  const wasExplored = exploredCategories(state.firsts).has(input.category);
+  btnFirstSubmit.disabled = true;
+  const ok = await run('first-save', async () => {
+    if (editingId) {
+      await updateFirst(uid, editingId, input);
+      track('first_update');
+    } else {
+      await createFirst(uid, input, fromIdeaId);
+      track('first_create', { novelty: input.novelty, category: input.category, from_idea: fromIdeaId ? 1 : 0 });
+    }
+  }, '保存に失敗しました。もう一度お試しください');
+  btnFirstSubmit.disabled = false;
+  if (!ok) return;
+  closeOverlay(firstOverlay);
+  if (editingId) {
+    showToast('保存しました');
+    return;
+  }
+  const xp = noveltyOf(input.novelty).xp + (wasExplored ? 0 : NEW_CATEGORY_XP);
+  const milestone = reachedMilestone(before, before + 1);
+  if (milestone) {
+    celebrate();
+    showPopup(
+      milestone === 1 ? 'はじめての貯金！' : `はじめて貯金 ${milestone}個！`,
+      milestone === 1
+        ? '最初のひとつが貯まりました。小さな「はじめて」を重ねて、好奇心を育てていきましょう。'
+        : `新しいことを${milestone}個やってきました。次の節目を目指して、また新しいことを。`,
+    );
+  } else if (!wasExplored) {
+    celebrate(18);
+    showPopup(`新しい分野「${categoryLabel(input.category)}」！`, `図鑑に新しい分野が増えました。ボーナス +${NEW_CATEGORY_XP} XP`, 'やった！');
+  } else {
+    showToast(`はじめてを貯金しました +${xp} XP`);
+  }
+});
+
+btnFirstDelete.addEventListener('click', () => {
+  const id = state.editingId;
+  const uid = state.uid;
+  if (!id || !uid) return;
+  askConfirm('この記録を削除しますか？', '削除すると元に戻せません。', '削除する', async () => {
+    const ok = await run(`first-del:${id}`, async () => {
+      await deleteFirst(uid, id);
+      track('first_delete');
+    }, '削除に失敗しました');
+    if (ok) {
+      closeOverlay(firstOverlay);
+      showToast('削除しました');
+    }
+  });
+});
+
+$('idea-form').addEventListener('submit', async (e) => {
+  e.preventDefault();
+  const ok = await addIdea(inputIdea.value, inputIdeaCat.value);
+  if (ok) inputIdea.value = '';
+});
+
+inputIdeaCat.replaceChildren(
+  (() => { const o = document.createElement('option'); o.value = ''; o.textContent = '分野（任意）'; return o; })(),
+  ...CATEGORIES.map((c) => {
+    const o = document.createElement('option');
+    o.value = c.key;
+    o.textContent = c.label;
+    return o;
+  }),
+);
+
+// ============================================================
+// 描画
+// ============================================================
+function renderAll(): void {
+  btnFab.classList.toggle('hidden', state.view === 'home' || !state.uid);
+  btnFirstSubmit.disabled = state.pending.has('first-save');
+  if (state.view === 'home') renderHome();
+  else if (state.view === 'log') renderLog();
+  else if (state.view === 'zukan') renderZukan();
+  else renderIdeas();
+}
+
+// ============================================================
+// 確認ダイアログ・フィードバック
+// ============================================================
+function cancelConfirm(): void {
+  state.confirmAction = null;
+  closeOverlay(confirmOverlay);
+}
+$('btn-confirm-cancel').addEventListener('click', cancelConfirm);
+btnConfirmOk.addEventListener('click', () => {
+  const action = state.confirmAction;
+  state.confirmAction = null;
+  closeOverlay(confirmOverlay);
+  if (action) void action();
+});
+
+$('feedback-btn').addEventListener('click', () => {
+  openOverlay(feedbackOverlay);
+  window.setTimeout(() => inputFeedbackMessage.focus(), 50);
+});
+$('btn-feedback-close').addEventListener('click', () => closeOverlay(feedbackOverlay));
+feedbackOverlay.addEventListener('click', (e) => {
+  if (e.target === feedbackOverlay) closeOverlay(feedbackOverlay);
+});
+
+btnFeedbackSend.addEventListener('click', async () => {
+  const message = inputFeedbackMessage.value.trim();
+  if (!message) {
+    showToast('内容を入力してください');
+    return;
+  }
+  if (btnFeedbackSend.disabled) return;
+  btnFeedbackSend.disabled = true;
+  btnFeedbackSend.textContent = '送信中…';
+  const ok = await submitFeedback(message);
+  btnFeedbackSend.disabled = false;
+  btnFeedbackSend.textContent = '送信する';
+  if (ok) {
+    inputFeedbackMessage.value = '';
+    closeOverlay(feedbackOverlay);
+    showToast('送信しました。ありがとうございます！');
+  } else {
+    showToast('送信に失敗しました。時間をおいて再度お試しください');
+  }
+});
+
+// ============================================================
+// モーダルの開閉・ボタン
+// ============================================================
+['btn-first-close', 'btn-first-cancel'].forEach((id) => $(id).addEventListener('click', () => closeOverlay(firstOverlay)));
+
+document.addEventListener('keydown', (e) => {
+  if (e.key !== 'Escape') return;
+  if (confirmOverlay.classList.contains('is-open')) {
+    cancelConfirm();
+    return;
+  }
+  [firstOverlay, feedbackOverlay].forEach(closeOverlay);
+});
+
+tabButtons.forEach((b) => b.addEventListener('click', () => {
+  const tab = b.dataset.tab as View;
+  if (tab === 'log') state.logFilter = 'all';
+  switchView(VIEWS.includes(tab) ? tab : 'home');
+}));
+$('btn-record').addEventListener('click', () => openFirstModal(null, null));
+btnFab.addEventListener('click', () => openFirstModal(null, null));
+
+// ============================================================
+// Auth
+// ============================================================
+btnGoogleLogin.addEventListener('click', async () => {
+  if (btnGoogleLogin.disabled) return;
+  btnGoogleLogin.disabled = true;
+  try {
+    await loginWithGoogle();
+    track('login');
+  } catch (err) {
+    console.error(err);
+    const code = (err as { code?: string }).code;
+    if (code !== 'auth/popup-closed-by-user' && code !== 'auth/cancelled-popup-request') {
+      showToast('ログインに失敗しました。もう一度お試しください');
+    }
+  } finally {
+    btnGoogleLogin.disabled = false;
+  }
+});
+
+btnLogout.addEventListener('click', async () => {
+  try {
+    await logout();
+  } catch (err) {
+    console.error(err);
+    showToast('ログアウトに失敗しました');
+  }
+});
+
+function stopSubscriptions(): void {
+  state.unsubscribers.forEach((u) => u());
+  state.unsubscribers = [];
+}
+
+onAuthChange((user: User | null) => {
+  stopSubscriptions();
+  if (!user) {
+    Object.assign(state, { uid: null, firsts: [], ideas: [], loaded: false, view: 'home', memoryOpenId: '' });
+    loginScreen.classList.remove('hidden');
+    appEl.classList.add('hidden');
+    userInfo.classList.add('hidden');
+    [firstOverlay, confirmOverlay, feedbackOverlay].forEach(closeOverlay);
+    return;
+  }
+  state.uid = user.uid;
+  loginScreen.classList.add('hidden');
+  appEl.classList.remove('hidden');
+  userInfo.classList.remove('hidden');
+  userAvatar.src = user.photoURL ?? '';
+  userAvatar.classList.toggle('hidden', !user.photoURL);
+  userName.textContent = user.displayName ?? '';
+  switchView('home');
+
+  const onError = (err: Error): void => {
+    console.error(err);
+    showToast('データの読み込みに失敗しました。再読み込みしてください');
+  };
+  const waiting = new Set(['firsts', 'ideas']);
+  const loadedOne = (key: string): void => {
+    if (waiting.delete(key) && waiting.size === 0) state.loaded = true;
+  };
+  state.unsubscribers.push(
+    subscribeFirsts(user.uid, (items) => { state.firsts = items; loadedOne('firsts'); renderAll(); }, onError),
+    subscribeIdeas(user.uid, (items) => { state.ideas = items; loadedOne('ideas'); renderAll(); }, onError),
+  );
+});
+
+// 日付が変わったら思い出しカードなどを更新する
+let lastDay = todayKey();
+window.setInterval(() => {
+  const t = todayKey();
+  if (t !== lastDay) {
+    lastDay = t;
+    state.memoryOpenId = '';
+    renderAll();
+  }
+}, 60 * 1000);
+
+initTextareas();
