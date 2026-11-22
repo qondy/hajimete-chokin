@@ -142,13 +142,14 @@
       <section class="panel hidden" data-panel="ideas">
         <div class="section__head">
           <h2 class="section__title section__title--lg">やってみたいネタ帳 <span class="section__count" id="idea-count"></span></h2>
-          <p class="section__desc">思いついた「やってみたいこと」を書いておき、やったら「やった！」で記録へ</p>
+          <p class="section__desc">思いついた「やってみたいこと」をストック。タップするとメモ（場所・きっかけ・参考URLなど）を書き足せます。やったら「やった！」で記録へ</p>
         </div>
         <form id="idea-form" class="inline-add idea-form" novalidate>
           <input type="text" id="input-idea" maxlength="40" placeholder="例：降りたことのない駅で降りる" aria-label="やってみたいこと" />
           <select id="input-idea-cat" aria-label="分野"></select>
           <button type="submit" id="btn-idea-add" class="btn btn--primary btn--sm">追加</button>
         </form>
+        <button type="button" id="btn-idea-memo" class="btn btn--ghost btn--sm idea-memo-add">＋ メモつきで追加</button>
         <div id="idea-list" class="idea-list section"></div>
 
         <div class="section">
@@ -204,6 +205,33 @@
         <button type="button" id="btn-first-delete" class="btn btn--ghost is-danger hidden modal__actions-left">削除</button>
         <button type="button" id="btn-first-cancel" class="btn btn--ghost">キャンセル</button>
         <button type="submit" id="btn-first-submit" class="btn btn--primary">貯金する</button>
+      </div>
+    </form>
+  </div>
+
+  <!-- やってみたいこと（ネタ帳） -->
+  <div id="idea-modal-overlay" class="dialog-overlay">
+    <form id="idea-modal-form" class="modal" novalidate>
+      <div class="modal__head">
+        <div class="modal__title" id="idea-modal-title">やってみたいこと</div>
+        <button type="button" id="btn-idea-close" class="modal__close" aria-label="閉じる">&times;</button>
+      </div>
+      <div class="field">
+        <label class="field__label" for="input-idea-text">やってみたいこと</label>
+        <input type="text" id="input-idea-text" maxlength="40" placeholder="例：降りたことのない駅で降りる" required />
+      </div>
+      <div class="field">
+        <span class="field__label">分野<span class="field__hint">任意・もう一度押すと外せます</span></span>
+        <div id="idea-modal-cat" class="filter-chips"></div>
+      </div>
+      <div class="field">
+        <label class="field__label" for="input-idea-memo">メモ<span class="field__hint">任意・場所、きっかけ、参考URLなど</span></label>
+        <textarea id="input-idea-memo" maxlength="500" placeholder="例：友だちが勧めてくれた。駅前の◯◯というお店。https://..."></textarea>
+      </div>
+      <div class="modal__actions">
+        <button type="button" id="btn-idea-delete" class="btn btn--ghost is-danger hidden modal__actions-left">削除</button>
+        <button type="button" id="btn-idea-cancel" class="btn btn--ghost">キャンセル</button>
+        <button type="submit" id="btn-idea-submit" class="btn btn--primary">ストックする</button>
       </div>
     </form>
   </div>

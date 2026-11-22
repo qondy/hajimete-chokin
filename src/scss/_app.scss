@@ -497,9 +497,13 @@
   gap: $spacing-sm;
 }
 
+.idea-memo-add {
+  margin-top: $spacing-sm;
+}
+
 .idea {
   display: flex;
-  align-items: center;
+  align-items: flex-start;
   gap: $spacing-sm;
   padding: 10px 12px 10px $spacing-md;
   border-radius: $radius-md;
@@ -511,11 +515,34 @@
     min-width: 0;
   }
 
+  &__memo {
+    margin-top: 4px;
+    font-size: $font-size-sm;
+  }
+
+  &__add {
+    display: block;
+    min-height: 36px;
+    padding: 0;
+    font-size: $font-size-xs;
+    color: $color-text-muted;
+    text-align: left;
+    text-decoration: underline dotted;
+  }
+
   &__text {
     display: block;
+    width: 100%;
+    min-height: 36px;
+    padding: 0;
     font-size: $font-size-base;
     font-weight: 700;
+    text-align: left;
     overflow-wrap: anywhere;
+
+    &:hover {
+      color: $color-primary-ink;
+    }
   }
 
   &__cat {

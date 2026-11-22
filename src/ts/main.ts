@@ -4,8 +4,8 @@ import { showToast, openOverlay, closeOverlay, textEl, button } from './ui';
 import { submitFeedback } from './feedback';
 import { todayKey, labelOf, monthKey } from './dates';
 import {
-  subscribeFirsts, subscribeIdeas, createFirst, updateFirst, deleteFirst, createIdea, deleteIdea,
-  MAX_IDEA, MAX_IDEAS, FirstInput,
+  subscribeFirsts, subscribeIdeas, createFirst, updateFirst, deleteFirst, createIdea, updateIdea, deleteIdea,
+  MAX_IDEAS, FirstInput, IdeaInput,
 } from './store';
 import {
   curiosityRank, exploredCategories, monthCount, weekStreak, daysSinceLast, nextMilestone,
@@ -51,6 +51,12 @@ const inputIdea = $<HTMLInputElement>('input-idea');
 const inputIdeaCat = $<HTMLSelectElement>('input-idea-cat');
 const btnIdeaAdd = $<HTMLButtonElement>('btn-idea-add');
 
+const ideaOverlay = $('idea-modal-overlay');
+const inputIdeaText = $<HTMLInputElement>('input-idea-text');
+const inputIdeaMemo = $<HTMLTextAreaElement>('input-idea-memo');
+const btnIdeaDelete = $<HTMLButtonElement>('btn-idea-delete');
+const btnIdeaSubmit = $<HTMLButtonElement>('btn-idea-submit');
+
 const confirmOverlay = $('confirm-dialog-overlay');
 const btnConfirmOk = $<HTMLButtonElement>('btn-confirm-ok');
 
@@ -79,6 +85,8 @@ const state = {
   fromIdeaId: null as string | null,
   formCategory: '',
   formNovelty: 'small',
+  ideaEditingId: null as string | null,
+  ideaFormCategory: '',
 };
 
 // ============================================================
@@ -354,21 +362,21 @@ function renderIdeas(): void {
   } else {
     list.replaceChildren(...state.ideas.map((idea) => {
       const done = button('やった！', 'btn btn--primary btn--sm', () => openFirstModal(null, idea));
-      const remove = button('消す', 'btn btn--ghost btn--sm', () => {
-        askConfirm('ネタを消しますか？', `「${idea.text}」をネタ帳から消します。元に戻せません。`, '消す', async () => {
-          const uid = state.uid;
-          if (!uid) return;
-          await run(`idea-del:${idea.id}`, () => deleteIdea(uid, idea.id), '削除に失敗しました');
-        });
-      });
-      remove.disabled = state.pending.has(`idea-del:${idea.id}`);
+      const title = button(idea.text, 'idea__text', () => openIdeaModal(idea));
+      let memo: HTMLElement;
+      if (idea.memo) {
+        memo = el('div', 'idea__memo');
+        renderMemoView(memo, idea.memo, { clampLines: 3 });
+      } else {
+        memo = button('タップしてメモを書く', 'idea__add', () => openIdeaModal(idea));
+      }
       return el('div', 'idea', [
         el('div', 'idea__body', [
-          textEl('span', 'idea__text', idea.text),
+          title,
           idea.category ? textEl('span', 'idea__cat', categoryLabel(idea.category)) : null,
+          memo,
         ]),
         done,
-        remove,
       ]);
     }));
   }
@@ -379,14 +387,15 @@ function renderIdeas(): void {
   const ordered = [...CATEGORIES.filter((c) => !explored.has(c.key)), ...CATEGORIES.filter((c) => explored.has(c.key))];
   const examples = ordered.flatMap((c) => c.examples.map((text) => ({ text, cat: c.key })))
     .filter((e) => !existing.has(e.text)).slice(0, 12);
-  $('idea-examples').replaceChildren(...examples.map((e) => button(`＋ ${e.text}`, 'chip chip--example', () => { void addIdea(e.text, e.cat); })));
+  $('idea-examples').replaceChildren(...examples.map((e) => button(`＋ ${e.text}`, 'chip chip--example', () => {
+    void addIdea({ text: e.text, category: e.cat, memo: '' });
+  })));
 }
 
-async function addIdea(text: string, category: string): Promise<boolean> {
+async function addIdea(input: IdeaInput): Promise<boolean> {
   const uid = state.uid;
-  const value = text.trim().slice(0, MAX_IDEA);
   if (!uid) return false;
-  if (!value) {
+  if (!input.text.trim()) {
     showToast('やってみたいことを入力してください');
     return false;
   }
@@ -395,12 +404,80 @@ async function addIdea(text: string, category: string): Promise<boolean> {
     return false;
   }
   const ok = await run('idea-add', async () => {
-    await createIdea(uid, value, category);
-    track('idea_add');
+    await createIdea(uid, input);
+    track('idea_add', { with_memo: input.memo.trim() ? 1 : 0 });
   }, '追加に失敗しました');
-  if (ok) showToast('ネタ帳に追加しました');
+  if (ok) showToast('ネタ帳にストックしました');
   return ok;
 }
+
+// ============================================================
+// ネタの追加・編集モーダル
+// ============================================================
+function renderIdeaCatChips(): void {
+  renderChips($('idea-modal-cat'), CATEGORIES, state.ideaFormCategory, (key) => {
+    state.ideaFormCategory = key === state.ideaFormCategory ? '' : key;
+    renderIdeaCatChips();
+  });
+}
+
+function openIdeaModal(idea: Idea | null): void {
+  state.ideaEditingId = idea?.id ?? null;
+  $('idea-modal-title').textContent = idea ? 'やってみたいことを編集' : 'やってみたいことをストック';
+  inputIdeaText.value = idea?.text ?? inputIdea.value.trim();
+  inputIdeaMemo.value = idea?.memo ?? '';
+  state.ideaFormCategory = idea?.category ?? inputIdeaCat.value;
+  btnIdeaDelete.classList.toggle('hidden', !idea);
+  btnIdeaSubmit.textContent = idea ? '保存する' : 'ストックする';
+  renderIdeaCatChips();
+  openOverlay(ideaOverlay);
+  autoGrow(inputIdeaMemo);
+  window.setTimeout(() => (idea ? inputIdeaMemo : inputIdeaText).focus(), 50);
+}
+
+$('idea-modal-form').addEventListener('submit', async (e) => {
+  e.preventDefault();
+  const uid = state.uid;
+  if (!uid || btnIdeaSubmit.disabled) return;
+  const input: IdeaInput = { text: inputIdeaText.value, category: state.ideaFormCategory, memo: inputIdeaMemo.value };
+  const editingId = state.ideaEditingId;
+  let ok: boolean;
+  btnIdeaSubmit.disabled = true;
+  if (editingId) {
+    if (!input.text.trim()) {
+      showToast('やってみたいことを入力してください');
+      btnIdeaSubmit.disabled = false;
+      return;
+    }
+    ok = await run('idea-save', async () => {
+      await updateIdea(uid, editingId, input);
+      track('idea_update');
+    }, '保存に失敗しました');
+    if (ok) showToast('保存しました');
+  } else {
+    ok = await addIdea(input);
+    if (ok) inputIdea.value = '';
+  }
+  btnIdeaSubmit.disabled = false;
+  if (ok) closeOverlay(ideaOverlay);
+});
+
+btnIdeaDelete.addEventListener('click', () => {
+  const id = state.ideaEditingId;
+  const uid = state.uid;
+  const idea = state.ideas.find((i) => i.id === id);
+  if (!id || !uid || !idea) return;
+  askConfirm('ネタを削除しますか？', `「${idea.text}」をネタ帳から削除します。元に戻せません。`, '削除する', async () => {
+    const ok = await run(`idea-del:${id}`, async () => {
+      await deleteIdea(uid, id);
+      track('idea_delete');
+    }, '削除に失敗しました');
+    if (ok) {
+      closeOverlay(ideaOverlay);
+      showToast('削除しました');
+    }
+  });
+});
 
 // ============================================================
 // 記録モーダル
@@ -517,7 +594,7 @@ btnFirstDelete.addEventListener('click', () => {
 
 $('idea-form').addEventListener('submit', async (e) => {
   e.preventDefault();
-  const ok = await addIdea(inputIdea.value, inputIdeaCat.value);
+  const ok = await addIdea({ text: inputIdea.value, category: inputIdeaCat.value, memo: '' });
   if (ok) inputIdea.value = '';
 });
 
@@ -536,6 +613,7 @@ inputIdeaCat.replaceChildren(
 // ============================================================
 function renderAll(): void {
   btnFab.classList.toggle('hidden', state.view === 'home' || !state.uid);
+  btnFab.setAttribute('aria-label', state.view === 'ideas' ? 'やってみたいことをストックする' : 'はじめてを記録する');
   btnFirstSubmit.disabled = state.pending.has('first-save');
   if (state.view === 'home') renderHome();
   else if (state.view === 'log') renderLog();
@@ -592,6 +670,8 @@ btnFeedbackSend.addEventListener('click', async () => {
 // モーダルの開閉・ボタン
 // ============================================================
 ['btn-first-close', 'btn-first-cancel'].forEach((id) => $(id).addEventListener('click', () => closeOverlay(firstOverlay)));
+['btn-idea-close', 'btn-idea-cancel'].forEach((id) => $(id).addEventListener('click', () => closeOverlay(ideaOverlay)));
+$('btn-idea-memo').addEventListener('click', () => openIdeaModal(null));
 
 document.addEventListener('keydown', (e) => {
   if (e.key !== 'Escape') return;
@@ -599,7 +679,7 @@ document.addEventListener('keydown', (e) => {
     cancelConfirm();
     return;
   }
-  [firstOverlay, feedbackOverlay].forEach(closeOverlay);
+  [firstOverlay, ideaOverlay, feedbackOverlay].forEach(closeOverlay);
 });
 
 tabButtons.forEach((b) => b.addEventListener('click', () => {
@@ -608,7 +688,10 @@ tabButtons.forEach((b) => b.addEventListener('click', () => {
   switchView(VIEWS.includes(tab) ? tab : 'home');
 }));
 $('btn-record').addEventListener('click', () => openFirstModal(null, null));
-btnFab.addEventListener('click', () => openFirstModal(null, null));
+btnFab.addEventListener('click', () => {
+  if (state.view === 'ideas') openIdeaModal(null);
+  else openFirstModal(null, null);
+});
 
 // ============================================================
 // Auth
@@ -651,7 +734,7 @@ onAuthChange((user: User | null) => {
     loginScreen.classList.remove('hidden');
     appEl.classList.add('hidden');
     userInfo.classList.add('hidden');
-    [firstOverlay, confirmOverlay, feedbackOverlay].forEach(closeOverlay);
+    [firstOverlay, ideaOverlay, confirmOverlay, feedbackOverlay].forEach(closeOverlay);
     return;
   }
   state.uid = user.uid;

@@ -17,5 +17,6 @@ export interface Idea {
   id: string;
   text: string;
   category: string; // CATEGORIES の key（空文字 = 指定なし）
+  memo: string; // どこで・なぜやりたいか・参考URLなど
   createdAt: number;
 }

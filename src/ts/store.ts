@@ -11,6 +11,7 @@ export const MAX_TITLE = 40;
 export const MAX_NOTE = 500;
 export const MAX_IDEA = 40;
 export const MAX_IDEAS = 100;
+export const MAX_IDEA_MEMO = 500;
 
 const str = (v: unknown): string => (typeof v === 'string' ? v : '');
 const dateStr = (v: unknown): string => (typeof v === 'string' && DATE_RE.test(v) ? v : '');
@@ -61,7 +62,13 @@ export function subscribeIdeas(uid: string, onData: (items: Idea[]) => void, onE
       const data = d.data();
       const text = clip(str(data.text), MAX_IDEA);
       if (!text) return;
-      list.push({ id: d.id, text, category: oneOf(data.category, CATEGORY_KEYS), createdAt: millis(data.createdAt) });
+      list.push({
+        id: d.id,
+        text,
+        category: oneOf(data.category, CATEGORY_KEYS),
+        memo: str(data.memo).slice(0, MAX_IDEA_MEMO),
+        createdAt: millis(data.createdAt),
+      });
     });
     list.sort((a, b) => b.createdAt - a.createdAt);
     onData(list);
@@ -112,12 +119,26 @@ export function deleteFirst(uid: string, id: string): Promise<void> {
 // ============================================================
 // ネタ帳
 // ============================================================
-export async function createIdea(uid: string, text: string, category: string): Promise<void> {
-  await addDoc(col(uid, 'ideas'), {
-    text: clip(text, MAX_IDEA),
-    category: oneOf(category, CATEGORY_KEYS),
-    createdAt: serverTimestamp(),
-  });
+export interface IdeaInput {
+  text: string;
+  category: string;
+  memo: string;
+}
+
+function ideaPayload(input: IdeaInput) {
+  return {
+    text: clip(input.text, MAX_IDEA),
+    category: oneOf(input.category, CATEGORY_KEYS),
+    memo: clip(input.memo, MAX_IDEA_MEMO),
+  };
+}
+
+export async function createIdea(uid: string, input: IdeaInput): Promise<void> {
+  await addDoc(col(uid, 'ideas'), { ...ideaPayload(input), createdAt: serverTimestamp() });
+}
+
+export function updateIdea(uid: string, id: string, input: IdeaInput): Promise<void> {
+  return updateDoc(ref(uid, 'ideas', id), ideaPayload(input));
 }
 
 export function deleteIdea(uid: string, id: string): Promise<void> {
