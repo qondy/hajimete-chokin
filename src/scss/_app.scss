@@ -189,8 +189,8 @@
 
 .record-card {
   display: flex;
-  flex-direction: column;
-  gap: 2px;
+  align-items: flex-start;
+  gap: 12px;
   width: 100%;
   padding: 12px $spacing-md;
   border-radius: $radius-md;
@@ -200,6 +200,51 @@
 
   &:hover {
     border-color: $color-primary;
+  }
+
+  &__body {
+    display: flex;
+    flex-direction: column;
+    gap: 2px;
+    flex: 1;
+    min-width: 0;
+  }
+
+  // 右側の写真サムネイル
+  &__photo {
+    position: relative;
+    flex-shrink: 0;
+    width: 64px;
+    height: 64px;
+    border-radius: $radius-md;
+    overflow: hidden;
+    background: $color-surface-2;
+
+    // 狭い画面ではタイトルの幅を優先して少し小さく
+    @media (max-width: 359px) {
+      width: 52px;
+      height: 52px;
+    }
+
+    img {
+      display: block;
+      width: 100%;
+      height: 100%;
+      object-fit: cover;
+    }
+  }
+
+  &__photo-count {
+    position: absolute;
+    right: 4px;
+    bottom: 4px;
+    padding: 0 5px;
+    border-radius: 999px;
+    background: rgba(0, 0, 0, 0.6);
+    color: #fff;
+    font-size: $font-size-xs;
+    font-weight: 700;
+    line-height: 1.5;
   }
 
   // 日付・分野を1行に収める（狭い画面では分野名を省略表示）
@@ -389,6 +434,24 @@
   &__q {
     font-size: $font-size-sm;
     margin: $spacing-sm 0;
+  }
+
+  &__photo {
+    display: block;
+    width: 120px;
+    height: 120px;
+    margin: $spacing-sm 0;
+    padding: 0;
+    border-radius: $radius-md;
+    overflow: hidden;
+    background: $color-surface-2;
+
+    img {
+      display: block;
+      width: 100%;
+      height: 100%;
+      object-fit: cover;
+    }
   }
 
   &__note {
@@ -776,4 +839,93 @@
   display: inline-flex;
   align-items: center;
   justify-content: center;
+}
+
+// ===== 記録の写真 =====
+.photo-grid {
+  display: grid;
+  grid-template-columns: repeat(3, minmax(0, 1fr));
+  gap: $spacing-sm;
+
+  .muted-text {
+    grid-column: 1 / -1;
+  }
+
+  &__item {
+    position: relative;
+    aspect-ratio: 1 / 1;
+  }
+
+  &__view {
+    display: block;
+    width: 100%;
+    height: 100%;
+    padding: 0;
+    border-radius: $radius-md;
+    overflow: hidden;
+    background: $color-surface-2;
+
+    img {
+      display: block;
+      width: 100%;
+      height: 100%;
+      object-fit: cover;
+    }
+  }
+
+  &__remove {
+    position: absolute;
+    top: 2px;
+    right: 2px;
+    width: 36px;
+    height: 36px;
+    border-radius: 50%;
+    background: rgba(0, 0, 0, 0.6);
+    color: #fff;
+    font-size: 20px;
+    line-height: 1;
+  }
+
+  &__add {
+    aspect-ratio: 1 / 1;
+    min-height: 36px;
+    border-radius: $radius-md;
+    border: 2px dashed $color-border;
+    background: $color-surface;
+    color: $color-primary-ink;
+    font-size: $font-size-sm;
+    font-weight: 700;
+
+    &:hover:not(:disabled) {
+      border-color: $color-primary;
+    }
+
+    &:disabled {
+      opacity: 0.6;
+    }
+  }
+}
+
+.photo-viewer {
+  background: rgba(0, 0, 0, 0.88);
+
+  &__img {
+    max-width: 100%;
+    max-height: 100%;
+    object-fit: contain;
+    border-radius: $radius-md;
+  }
+
+  &__close {
+    position: absolute;
+    top: $spacing-sm;
+    right: $spacing-sm;
+    width: 44px;
+    height: 44px;
+    border-radius: 50%;
+    background: rgba(255, 255, 255, 0.16);
+    color: #fff;
+    font-size: 28px;
+    line-height: 1;
+  }
 }

@@ -1,9 +1,10 @@
 import {
-  collection, doc, onSnapshot, addDoc, updateDoc, deleteDoc, serverTimestamp, writeBatch,
+  collection, doc, onSnapshot, getDoc, updateDoc, serverTimestamp, writeBatch, addDoc, deleteDoc,
 } from 'firebase/firestore';
 import { db } from './firebase';
 import { First, Idea, Novelty, Verdict } from './types';
 import { CATEGORIES, NOVELTY, VERDICTS } from './data';
+import { MAX_PHOTOS, MAX_PHOTO_CHARS, MAX_THUMB_CHARS, isSafeImageDataUrl } from './image';
 
 const DATE_RE = /^\d{4}-\d{2}-\d{2}$/;
 
@@ -49,6 +50,8 @@ export function subscribeFirsts(uid: string, onData: (items: First[]) => void, o
         date,
         note: str(data.note).slice(0, MAX_NOTE),
         verdict: oneOf(data.verdict, VERDICT_KEYS) as Verdict,
+        thumb: isSafeImageDataUrl(data.thumb, MAX_THUMB_CHARS) ? data.thumb : '',
+        photoCount: typeof data.photoCount === 'number' ? Math.max(0, Math.min(MAX_PHOTOS, Math.floor(data.photoCount))) : 0,
         createdAt: millis(data.createdAt),
       });
     });
@@ -100,24 +103,54 @@ function firstPayload(input: FirstInput) {
   };
 }
 
+/** 写真の変更（null = 変更なし）。thumb は1枚目から作った正方形サムネイル */
+export interface PhotoChange {
+  photos: string[];
+  thumb: string;
+}
+
+function photoFields(change: PhotoChange) {
+  const photos = change.photos.filter((p) => isSafeImageDataUrl(p, MAX_PHOTO_CHARS)).slice(0, MAX_PHOTOS);
+  const thumb = photos.length && isSafeImageDataUrl(change.thumb, MAX_THUMB_CHARS) ? change.thumb : '';
+  return { photos, meta: { thumb, photoCount: photos.length } };
+}
+
 /** 記録を追加する。ネタ帳から実行した場合は、そのネタも同時に消す */
-export async function createFirst(uid: string, input: FirstInput, doneIdeaId: string | null): Promise<void> {
-  if (!doneIdeaId) {
-    await addDoc(col(uid, 'firsts'), { ...firstPayload(input), createdAt: serverTimestamp() });
-    return;
-  }
+export async function createFirst(uid: string, input: FirstInput, doneIdeaId: string | null, photo: PhotoChange | null): Promise<void> {
   const batch = writeBatch(db);
-  batch.set(doc(col(uid, 'firsts')), { ...firstPayload(input), createdAt: serverTimestamp() });
-  batch.delete(ref(uid, 'ideas', doneIdeaId));
+  const firstRef = doc(col(uid, 'firsts'));
+  const p = photoFields(photo ?? { photos: [], thumb: '' });
+  batch.set(firstRef, { ...firstPayload(input), ...p.meta, createdAt: serverTimestamp() });
+  if (p.photos.length) batch.set(ref(uid, 'firstPhotos', firstRef.id), { photos: p.photos });
+  if (doneIdeaId) batch.delete(ref(uid, 'ideas', doneIdeaId));
   await batch.commit();
 }
 
-export function updateFirst(uid: string, id: string, input: FirstInput): Promise<void> {
-  return updateDoc(ref(uid, 'firsts', id), firstPayload(input));
+export async function updateFirst(uid: string, id: string, input: FirstInput, photo: PhotoChange | null): Promise<void> {
+  if (!photo) {
+    await updateDoc(ref(uid, 'firsts', id), firstPayload(input));
+    return;
+  }
+  const p = photoFields(photo);
+  const batch = writeBatch(db);
+  batch.update(ref(uid, 'firsts', id), { ...firstPayload(input), ...p.meta });
+  if (p.photos.length) batch.set(ref(uid, 'firstPhotos', id), { photos: p.photos });
+  else batch.delete(ref(uid, 'firstPhotos', id));
+  await batch.commit();
 }
 
-export function deleteFirst(uid: string, id: string): Promise<void> {
-  return deleteDoc(ref(uid, 'firsts', id));
+export async function deleteFirst(uid: string, id: string): Promise<void> {
+  const batch = writeBatch(db);
+  batch.delete(ref(uid, 'firsts', id));
+  batch.delete(ref(uid, 'firstPhotos', id));
+  await batch.commit();
+}
+
+/** 記録の写真（本体）を読み込む */
+export async function loadPhotos(uid: string, id: string): Promise<string[]> {
+  const snap = await getDoc(ref(uid, 'firstPhotos', id));
+  const list = snap.exists() ? (snap.data().photos as unknown) : [];
+  return Array.isArray(list) ? list.filter((p) => isSafeImageDataUrl(p, MAX_PHOTO_CHARS)).slice(0, MAX_PHOTOS) : [];
 }
 
 // ============================================================

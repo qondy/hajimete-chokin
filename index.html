@@ -212,6 +212,11 @@
         <label class="field__label" for="input-first-note" id="first-note-label">ひとこと<span class="field__hint">任意・どうだったか、気づいたこと</span></label>
         <textarea id="input-first-note" maxlength="500" placeholder="例：思ったより辛くなくて、香りがよかった。また別のお店も行ってみたい"></textarea>
       </div>
+      <div class="field">
+        <span class="field__label">写真<span class="field__hint">任意・3枚まで</span></span>
+        <div id="first-photos" class="photo-grid"></div>
+        <input type="file" id="input-first-photo" accept="image/*" multiple class="visually-hidden" tabindex="-1" aria-hidden="true" />
+      </div>
       <div class="modal__actions">
         <button type="button" id="btn-first-delete" class="btn btn--ghost is-danger hidden modal__actions-left">削除</button>
         <button type="button" id="btn-first-cancel" class="btn btn--ghost">キャンセル</button>
@@ -248,6 +253,12 @@
   </div>
 
   <!-- 確認ダイアログ（カスタムUI） -->
+  <!-- 写真の拡大表示 -->
+  <div id="photo-viewer-overlay" class="dialog-overlay photo-viewer">
+    <button type="button" id="btn-photo-viewer-close" class="photo-viewer__close" aria-label="閉じる">&times;</button>
+    <img id="photo-viewer-img" class="photo-viewer__img" alt="記録の写真" />
+  </div>
+
   <div id="confirm-dialog-overlay" class="dialog-overlay">
     <div class="dialog">
       <div class="dialog__title" id="confirm-dialog-title">削除しますか？</div>

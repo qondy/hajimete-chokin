@@ -13,6 +13,8 @@ export interface First {
   date: string; // YYYY-MM-DD
   note: string;
   verdict: Verdict;
+  thumb: string; // 1枚目の写真の正方形サムネイル（data URL。写真なしは空文字）
+  photoCount: number; // 写真の枚数（本体は users/{uid}/firstPhotos/{id}）
   createdAt: number;
 }
 

@@ -5,8 +5,9 @@ import { submitFeedback } from './feedback';
 import { todayKey, labelOf, monthKey } from './dates';
 import {
   subscribeFirsts, subscribeIdeas, createFirst, updateFirst, deleteFirst, createIdea, updateIdea, deleteIdea,
-  MAX_IDEAS, FirstInput, IdeaInput,
+  MAX_IDEAS, FirstInput, IdeaInput, loadPhotos, PhotoChange,
 } from './store';
+import { MAX_PHOTOS, processPhoto, makeThumb } from './image';
 import {
   curiosityRank, exploredCategories, monthCount, weekStreak, daysSinceLast, nextMilestone,
   reachedMilestone, pickMemory, countByCategory, firstDateOf,
@@ -57,6 +58,10 @@ const inputIdeaMemo = $<HTMLTextAreaElement>('input-idea-memo');
 const btnIdeaDelete = $<HTMLButtonElement>('btn-idea-delete');
 const btnIdeaSubmit = $<HTMLButtonElement>('btn-idea-submit');
 
+const inputFirstPhoto = $<HTMLInputElement>('input-first-photo');
+const photoViewer = $('photo-viewer-overlay');
+const photoViewerImg = $<HTMLImageElement>('photo-viewer-img');
+
 const confirmOverlay = $('confirm-dialog-overlay');
 const btnConfirmOk = $<HTMLButtonElement>('btn-confirm-ok');
 
@@ -91,6 +96,13 @@ const state = {
   ideaEditingId: null as string | null,
   ideaFormCategory: '',
   exampleOffset: 0,
+  /** 記録モーダルの写真（data URL）。photosReady=false の間は読み込み中 */
+  formPhotos: [] as string[],
+  photosReady: true,
+  photosFailed: false,
+  photosDirty: false,
+  photoBusy: false,
+  photoLoadSeq: 0,
 };
 
 // ============================================================
@@ -165,7 +177,7 @@ function switchView(view: View): void {
 // 記録カード（きょう・きろくで共通）
 // ============================================================
 function recordCard(f: First): HTMLElement {
-  const card = el('button', 'record-card', [
+  const body = el('span', 'record-card__body', [
     el('span', 'record-card__head', [
       textEl('span', 'record-card__date', labelOf(f.date)),
       textEl('span', 'record-card__cat', categoryLabel(f.category)),
@@ -179,9 +191,21 @@ function recordCard(f: First): HTMLElement {
     ]) : null,
     f.note ? textEl('span', 'record-card__note', f.note) : textEl('span', 'record-card__add', 'タップして、ひとことを残す'),
   ]);
+  const card = el('button', 'record-card', [body, f.thumb ? photoThumb(f) : null]);
   (card as HTMLButtonElement).type = 'button';
   card.addEventListener('click', () => openFirstModal(f, null));
   return card;
+}
+
+/** 記録カードの右に出す写真のサムネイル（2枚以上なら枚数も出す） */
+function photoThumb(f: First): HTMLElement {
+  const img = document.createElement('img');
+  img.src = f.thumb;
+  img.alt = '';
+  img.loading = 'lazy';
+  const box = el('span', 'record-card__photo', [img]);
+  if (f.photoCount > 1) box.appendChild(textEl('span', 'record-card__photo-count', `${f.photoCount}枚`));
+  return box;
 }
 
 // ============================================================
@@ -272,16 +296,39 @@ function renderMemory(): void {
       }),
     );
   } else if (f.note) {
+    if (f.thumb) children.push(memoryPhoto(f));
     const note = el('div', 'memory__note');
     renderMemoView(note, f.note);
     children.push(note);
   } else {
+    if (f.thumb) children.push(memoryPhoto(f));
     children.push(
       textEl('p', 'memory__q', 'ひとことは残っていません。いま思い出したことを書き足しておきましょう'),
       button('ひとことを書く', 'btn btn--ghost btn--sm', () => openFirstModal(f, null)),
     );
   }
   box.replaceChildren(el('div', 'memory', children));
+}
+
+function memoryPhoto(f: First): HTMLElement {
+  const img = document.createElement('img');
+  img.src = f.thumb;
+  img.alt = `「${f.title}」の写真`;
+  const b = el('button', 'memory__photo', [img]);
+  (b as HTMLButtonElement).type = 'button';
+  b.setAttribute('aria-label', '写真を大きく見る');
+  b.addEventListener('click', async () => {
+    const uid = state.uid;
+    if (!uid) return;
+    openViewer(f.thumb);
+    try {
+      const photos = await loadPhotos(uid, f.id);
+      if (photos[0] && photoViewer.classList.contains('is-open')) photoViewerImg.src = photos[0];
+    } catch (err) {
+      console.error(err);
+    }
+  });
+  return b;
 }
 
 // ============================================================
@@ -563,6 +610,107 @@ function renderFormChips(): void {
   });
 }
 
+// ============================================================
+// 記録の写真
+// ============================================================
+function openViewer(src: string): void {
+  photoViewerImg.src = src;
+  openOverlay(photoViewer);
+}
+
+function closeViewer(): void {
+  closeOverlay(photoViewer);
+  photoViewerImg.removeAttribute('src');
+}
+
+function renderFormPhotos(): void {
+  const box = $('first-photos');
+  if (!state.photosReady) {
+    box.replaceChildren(textEl('p', 'muted-text', '写真を読み込み中…'));
+    return;
+  }
+  if (state.photosFailed) {
+    box.replaceChildren(textEl('p', 'muted-text', '写真を読み込めませんでした。写真以外は保存できます。写真を変えるときは開き直してください'));
+    return;
+  }
+  const items: HTMLElement[] = state.formPhotos.map((src, i) => {
+    const img = document.createElement('img');
+    img.src = src;
+    img.alt = `写真${i + 1}`;
+    const view = el('button', 'photo-grid__view', [img]);
+    (view as HTMLButtonElement).type = 'button';
+    view.setAttribute('aria-label', `写真${i + 1}を大きく見る`);
+    view.addEventListener('click', () => openViewer(src));
+    const remove = button('×', 'photo-grid__remove', () => {
+      state.formPhotos.splice(i, 1);
+      state.photosDirty = true;
+      renderFormPhotos();
+    });
+    remove.setAttribute('aria-label', `写真${i + 1}を外す`);
+    return el('div', 'photo-grid__item', [view, remove]);
+  });
+  if (state.formPhotos.length < MAX_PHOTOS) {
+    const add = button(state.photoBusy ? '処理中…' : '＋ 写真', 'photo-grid__add', () => {
+      if (state.photoBusy) return;
+      inputFirstPhoto.value = '';
+      inputFirstPhoto.click();
+    });
+    (add as HTMLButtonElement).disabled = state.photoBusy;
+    items.push(add);
+  }
+  box.replaceChildren(...items);
+}
+
+inputFirstPhoto.addEventListener('change', async () => {
+  const files = Array.from(inputFirstPhoto.files ?? []).filter((file) => file.type.startsWith('image/') || file.type === '');
+  inputFirstPhoto.value = '';
+  if (!files.length || state.photoBusy) return;
+  const room = MAX_PHOTOS - state.formPhotos.length;
+  if (files.length > room) showToast(`写真は${MAX_PHOTOS}枚までです。先頭の${room}枚を追加します`);
+  state.photoBusy = true;
+  renderFormPhotos();
+  let failed = 0;
+  for (const file of files.slice(0, room)) {
+    try {
+      state.formPhotos.push(await processPhoto(file));
+      state.photosDirty = true;
+    } catch (err) {
+      console.error(err);
+      failed += 1;
+    }
+  }
+  state.photoBusy = false;
+  renderFormPhotos();
+  if (failed) showToast('読み込めない写真がありました。別の写真でお試しください');
+});
+
+async function loadFormPhotos(f: First): Promise<void> {
+  const uid = state.uid;
+  const seq = ++state.photoLoadSeq;
+  if (!uid || f.photoCount === 0) return;
+  state.photosReady = false;
+  renderFormPhotos();
+  try {
+    const photos = await loadPhotos(uid, f.id);
+    if (seq !== state.photoLoadSeq) return;
+    state.formPhotos = photos;
+  } catch (err) {
+    console.error(err);
+    if (seq !== state.photoLoadSeq) return;
+    // 読み込めなかった写真を消してしまわないよう、この画面では写真を変更できないようにする
+    state.photosFailed = true;
+  }
+  state.photosReady = true;
+  renderFormPhotos();
+}
+
+/** 保存する写真の変更（変更なしは null） */
+async function photoChange(): Promise<PhotoChange | null> {
+  if (!state.photosDirty || state.photosFailed) return null;
+  const photos = [...state.formPhotos];
+  return { photos, thumb: photos[0] ? await makeThumb(photos[0]) : '' };
+}
+
 function openFirstModal(f: First | null, idea: Idea | null): void {
   state.editingId = f?.id ?? null;
   state.fromIdeaId = idea?.id ?? null;
@@ -576,6 +724,14 @@ function openFirstModal(f: First | null, idea: Idea | null): void {
   state.formVerdict = f?.verdict ?? '';
   btnFirstDelete.classList.toggle('hidden', !f);
   btnFirstSubmit.textContent = f ? '保存する' : '貯金する';
+  state.formPhotos = [];
+  state.photosDirty = false;
+  state.photosReady = true;
+  state.photosFailed = false;
+  state.photoBusy = false;
+  if (f) void loadFormPhotos(f);
+  else state.photoLoadSeq += 1;
+  renderFormPhotos();
   $('title-examples').replaceChildren(...(f || idea ? [] : TITLE_EXAMPLES.map((text) => button(text, 'chip chip--example', () => {
     inputFirstTitle.value = text;
   }))));
@@ -609,18 +765,26 @@ firstForm.addEventListener('submit', async (e) => {
     showToast('やった日を正しく入力してください');
     return;
   }
+  if (!state.photosReady || state.photoBusy) {
+    showToast('写真の準備ができるまでお待ちください');
+    return;
+  }
   const editingId = state.editingId;
   const fromIdeaId = state.fromIdeaId;
   const before = state.firsts.length;
   const wasExplored = exploredCategories(state.firsts).has(input.category);
   btnFirstSubmit.disabled = true;
   const ok = await run('first-save', async () => {
+    const photo = await photoChange();
     if (editingId) {
-      await updateFirst(uid, editingId, input);
-      track('first_update', { verdict: input.verdict || 'none' });
+      await updateFirst(uid, editingId, input, photo);
+      track('first_update', { verdict: input.verdict || 'none', photos: photo ? photo.photos.length : -1 });
     } else {
-      await createFirst(uid, input, fromIdeaId);
-      track('first_create', { novelty: input.novelty, category: input.category, from_idea: fromIdeaId ? 1 : 0, verdict: input.verdict || 'none' });
+      await createFirst(uid, input, fromIdeaId, photo);
+      track('first_create', {
+        novelty: input.novelty, category: input.category, from_idea: fromIdeaId ? 1 : 0, verdict: input.verdict || 'none',
+        photos: photo ? photo.photos.length : 0,
+      });
     }
   }, '保存に失敗しました。もう一度お試しください');
   btnFirstSubmit.disabled = false;
@@ -749,6 +913,10 @@ btnFeedbackSend.addEventListener('click', async () => {
 // ============================================================
 ['btn-first-close', 'btn-first-cancel'].forEach((id) => $(id).addEventListener('click', () => closeOverlay(firstOverlay)));
 ['btn-idea-close', 'btn-idea-cancel'].forEach((id) => $(id).addEventListener('click', () => closeOverlay(ideaOverlay)));
+$('btn-photo-viewer-close').addEventListener('click', closeViewer);
+photoViewer.addEventListener('click', (e) => {
+  if (e.target === photoViewer) closeViewer();
+});
 $('btn-idea-memo').addEventListener('click', () => openIdeaModal(null));
 $('btn-idea-more').addEventListener('click', () => {
   state.exampleOffset += EXAMPLES_PER_PAGE;
@@ -759,6 +927,10 @@ document.addEventListener('keydown', (e) => {
   if (e.key !== 'Escape') return;
   if (confirmOverlay.classList.contains('is-open')) {
     cancelConfirm();
+    return;
+  }
+  if (photoViewer.classList.contains('is-open')) {
+    closeViewer();
     return;
   }
   [firstOverlay, ideaOverlay, feedbackOverlay].forEach(closeOverlay);
@@ -816,7 +988,7 @@ onAuthChange((user: User | null) => {
     loginScreen.classList.remove('hidden');
     appEl.classList.add('hidden');
     userInfo.classList.add('hidden');
-    [firstOverlay, ideaOverlay, confirmOverlay, feedbackOverlay].forEach(closeOverlay);
+    [firstOverlay, ideaOverlay, confirmOverlay, feedbackOverlay, photoViewer].forEach(closeOverlay);
     return;
   }
   state.uid = user.uid;
