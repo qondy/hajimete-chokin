@@ -1,5 +1,5 @@
 import { RankDef } from './wakuwaku';
-import { Novelty } from './types';
+import { Novelty, Verdict } from './types';
 
 export interface Category {
   key: string; // 保存に使うので変更しないこと
@@ -39,6 +39,20 @@ export const NOVELTY: NoveltyDef[] = [
 ];
 
 export const noveltyOf = (key: string): NoveltyDef => NOVELTY.find((n) => n.key === key) ?? NOVELTY[0];
+
+export interface VerdictDef {
+  key: Exclude<Verdict, ''>;
+  label: string; // 記録画面の選択肢
+  badge: string; // 記録カードのバッジ
+}
+
+/** やってみてどうだったか（どちらでもなければ選ばない） */
+export const VERDICTS: VerdictDef[] = [
+  { key: 'again', label: 'またやりたい', badge: 'またやりたい' },
+  { key: 'nope', label: '合わなかった・もうやらない', badge: 'もうやらない' },
+];
+
+export const verdictOf = (key: string): VerdictDef | null => VERDICTS.find((v) => v.key === key) ?? null;
 
 /** 新しい分野ではじめて記録したときのボーナス経験値 */
 export const NEW_CATEGORY_XP = 30;

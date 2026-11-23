@@ -210,6 +210,11 @@
     min-width: 0;
   }
 
+  &__verdict {
+    display: flex;
+    margin: 2px 0;
+  }
+
   // タイトルの右に新しさのバッジ
   &__row {
     display: flex;
@@ -397,8 +402,54 @@
   }
 }
 
+// ===== やってみてどうだった =====
+.verdict-badge {
+  flex-shrink: 0;
+  padding: 1px 8px;
+  border-radius: 999px;
+  font-size: $font-size-xs;
+  font-weight: 700;
+  white-space: nowrap;
+
+  &--again {
+    background: $color-primary-soft;
+    color: $color-primary-ink;
+  }
+
+  &--nope {
+    background: $color-surface-2;
+    color: $color-text-muted;
+    border: 1px solid $color-border;
+  }
+}
+
+.verdict-tip {
+  margin-top: $spacing-sm;
+  padding: $spacing-sm 12px;
+  border-radius: $radius-md;
+  background: $color-surface-2;
+  font-size: $font-size-sm;
+  line-height: 1.6;
+  color: $color-text-muted;
+}
+
+// きろくタブ：分野の下に「どうだった」の絞り込み
+.verdict-filter {
+  margin-top: $spacing-sm;
+  padding-top: $spacing-sm;
+  border-top: 1px dashed $color-border;
+}
+
 // ===== きろく =====
 #record-filter {
+  margin-bottom: $spacing-md;
+}
+
+#record-filter:has(+ .verdict-filter:not(.hidden)) {
+  margin-bottom: 0;
+}
+
+.verdict-filter {
   margin-bottom: $spacing-md;
 }
 

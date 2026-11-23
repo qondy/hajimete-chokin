@@ -116,9 +116,10 @@
       <section class="panel hidden" data-panel="log">
         <div class="section__head">
           <h2 class="section__title section__title--lg">はじめての記録 <span class="section__count" id="log-count"></span></h2>
-          <p class="section__desc">タップすると、ひとことを書き足したり直したりできます</p>
+          <p class="section__desc">タップすると、ひとことや「またやりたい／もうやらない」を書き足したり直したりできます</p>
         </div>
         <div id="record-filter" class="filter-chips"></div>
+        <div id="verdict-filter" class="filter-chips verdict-filter hidden" aria-label="どうだったで絞り込み"></div>
         <div id="log-list"></div>
       </section>
 
@@ -203,7 +204,12 @@
         <input type="date" id="input-first-date" required />
       </div>
       <div class="field">
-        <label class="field__label" for="input-first-note">ひとこと<span class="field__hint">任意・どうだったか、気づいたこと</span></label>
+        <span class="field__label">やってみてどうだった？<span class="field__hint">任意・あとからでも選べます</span></span>
+        <div id="first-verdict" class="filter-chips"></div>
+        <p id="verdict-tip" class="verdict-tip hidden">合わなかったのも立派な発見です。理由をひとことに残しておくと、次の「はじめて」選びに役立ちます</p>
+      </div>
+      <div class="field">
+        <label class="field__label" for="input-first-note" id="first-note-label">ひとこと<span class="field__hint">任意・どうだったか、気づいたこと</span></label>
         <textarea id="input-first-note" maxlength="500" placeholder="例：思ったより辛くなくて、香りがよかった。また別のお店も行ってみたい"></textarea>
       </div>
       <div class="modal__actions">

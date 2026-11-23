@@ -2,8 +2,8 @@ import {
   collection, doc, onSnapshot, addDoc, updateDoc, deleteDoc, serverTimestamp, writeBatch,
 } from 'firebase/firestore';
 import { db } from './firebase';
-import { First, Idea, Novelty } from './types';
-import { CATEGORIES, NOVELTY } from './data';
+import { First, Idea, Novelty, Verdict } from './types';
+import { CATEGORIES, NOVELTY, VERDICTS } from './data';
 
 const DATE_RE = /^\d{4}-\d{2}-\d{2}$/;
 
@@ -23,6 +23,7 @@ const oneOf = (v: unknown, keys: string[]): string => (typeof v === 'string' && 
 
 const CATEGORY_KEYS = CATEGORIES.map((c) => c.key);
 const NOVELTY_KEYS = NOVELTY.map((n) => n.key as string);
+const VERDICT_KEYS = VERDICTS.map((v) => v.key as string);
 
 const col = (uid: string, name: string) => collection(db, 'users', uid, name);
 const ref = (uid: string, name: string, id: string) => doc(db, 'users', uid, name, id);
@@ -47,6 +48,7 @@ export function subscribeFirsts(uid: string, onData: (items: First[]) => void, o
         novelty: (oneOf(data.novelty, NOVELTY_KEYS) || 'small') as Novelty,
         date,
         note: str(data.note).slice(0, MAX_NOTE),
+        verdict: oneOf(data.verdict, VERDICT_KEYS) as Verdict,
         createdAt: millis(data.createdAt),
       });
     });
@@ -84,6 +86,7 @@ export interface FirstInput {
   novelty: string;
   date: string;
   note: string;
+  verdict: string;
 }
 
 function firstPayload(input: FirstInput) {
@@ -93,6 +96,7 @@ function firstPayload(input: FirstInput) {
     novelty: oneOf(input.novelty, NOVELTY_KEYS) || 'small',
     date: dateStr(input.date),
     note: clip(input.note, MAX_NOTE),
+    verdict: oneOf(input.verdict, VERDICT_KEYS),
   };
 }
 

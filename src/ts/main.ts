@@ -13,9 +13,9 @@ import {
 } from './stats';
 import {
   CATEGORIES, NOVELTY, NEW_CATEGORY_XP, QUIET_DAYS, TITLE_EXAMPLES, MILESTONES,
-  categoryById, categoryLabel, noveltyOf,
+  categoryById, categoryLabel, noveltyOf, VERDICTS, verdictOf,
 } from './data';
-import { First, Idea } from './types';
+import { First, Idea, Verdict } from './types';
 import { initClickTracking, track } from './analytics';
 import { initTextareas, autoGrow, renderMemoView } from './memo-ui';
 import { renderRankCard, announceRankUp, celebrate, showPopup } from './wakuwaku';
@@ -77,13 +77,16 @@ const state = {
   loaded: false,
   view: 'home' as View,
   logFilter: 'all',
+  verdictFilter: 'all',
   memoryOpenId: '',
   pending: new Set<string>(),
   confirmAction: null as null | (() => Promise<void>),
+  confirmCancel: null as null | (() => void),
   unsubscribers: [] as (() => void)[],
   editingId: null as string | null,
   fromIdeaId: null as string | null,
   formCategory: '',
+  formVerdict: '' as Verdict,
   formNovelty: 'small',
   ideaEditingId: null as string | null,
   ideaFormCategory: '',
@@ -111,7 +114,9 @@ async function run(key: string, task: () => Promise<void>, errorMessage: string)
   }
 }
 
-function askConfirm(title: string, text: string, okLabel: string, action: () => Promise<void>): void {
+function askConfirm(title: string, text: string, okLabel: string, action: () => Promise<void>, onCancel?: () => void): void {
+  state.confirmCancel?.();
+  state.confirmCancel = onCancel ?? null;
   $('confirm-dialog-title').textContent = title;
   $('confirm-dialog-text').textContent = text;
   btnConfirmOk.textContent = okLabel;
@@ -169,6 +174,9 @@ function recordCard(f: First): HTMLElement {
       textEl('span', 'record-card__title', f.title),
       textEl('span', `pill${f.novelty === 'small' ? '' : ' pill--primary'}`, noveltyOf(f.novelty).label),
     ]),
+    f.verdict ? el('span', 'record-card__verdict', [
+      textEl('span', `verdict-badge verdict-badge--${f.verdict}`, verdictOf(f.verdict)?.badge ?? ''),
+    ]) : null,
     f.note ? textEl('span', 'record-card__note', f.note) : textEl('span', 'record-card__add', 'タップして、ひとことを残す'),
   ]);
   (card as HTMLButtonElement).type = 'button';
@@ -289,7 +297,23 @@ function renderLog(): void {
     renderLog();
   });
 
-  const list = state.logFilter === 'all' ? state.firsts : state.firsts.filter((f) => f.category === state.logFilter);
+  // どうだった（またやりたい・もうやらない）での絞り込み。どちらかの記録があるときだけ出す
+  const verdictBox = $('verdict-filter');
+  const hasVerdict = state.firsts.some((f) => f.verdict);
+  verdictBox.classList.toggle('hidden', !hasVerdict);
+  if (!hasVerdict) state.verdictFilter = 'all';
+  const verdictOptions = [{ key: 'all', label: 'どれでも' }, ...VERDICTS.map((v) => ({
+    key: v.key,
+    label: `${v.badge}（${state.firsts.filter((f) => f.verdict === v.key).length}）`,
+  }))];
+  renderChips(verdictBox, verdictOptions, state.verdictFilter, (key) => {
+    state.verdictFilter = key;
+    renderLog();
+  });
+
+  const list = state.firsts
+    .filter((f) => state.logFilter === 'all' || f.category === state.logFilter)
+    .filter((f) => state.verdictFilter === 'all' || f.verdict === state.verdictFilter);
   $('log-count').textContent = `${list.length}個`;
   const box = $('log-list');
   if (!state.loaded) {
@@ -391,7 +415,7 @@ function renderIdeas(): void {
   const existing = new Set(state.ideas.map((i) => i.text));
   const ordered = [...CATEGORIES.filter((c) => !explored.has(c.key)), ...CATEGORIES.filter((c) => explored.has(c.key))];
   const examples = ordered.flatMap((c) => c.examples.map((text) => ({ text, cat: c.key })))
-    .filter((e) => !existing.has(e.text));
+    .filter((e) => !existing.has(e.text) && !findNope(e.text)); // 「もうやらない」と記録したことは出さない
   // 一度に出すのは少なめにして、「ほかのおすすめを見る」で入れ替える
   if (state.exampleOffset >= examples.length) state.exampleOffset = 0;
   const shown = examples.slice(state.exampleOffset, state.exampleOffset + EXAMPLES_PER_PAGE);
@@ -399,6 +423,27 @@ function renderIdeas(): void {
     void addIdea({ text: e.text, category: e.cat, memo: '' });
   })));
   $('btn-idea-more').classList.toggle('hidden', examples.length <= EXAMPLES_PER_PAGE);
+}
+
+/**
+ * ネタと同じ内容を「もうやらない」と記録していれば、その記録を返す。
+ * 「〜で降りる」と「〜で降りた」のような語尾の違いは同じとみなす（最後の1文字を除いて前方一致）
+ */
+const normalize = (t: string): string => t.replace(/[\s　。、！!？?「」]/g, '').replace(/^はじめて(の|で|に)?/, '').slice(0, -1);
+function findNope(text: string): First | null {
+  const key = normalize(text);
+  if (key.length < 3) return null;
+  return state.firsts.find((f) => {
+    if (f.verdict !== 'nope') return false;
+    const t = normalize(f.title);
+    return t.length >= 3 && (t.startsWith(key) || key.startsWith(t));
+  }) ?? null;
+}
+
+function confirmAsync(title: string, message: string, okLabel: string): Promise<boolean> {
+  return new Promise((resolve) => {
+    askConfirm(title, message, okLabel, async () => { resolve(true); }, () => resolve(false));
+  });
 }
 
 async function addIdea(input: IdeaInput): Promise<boolean> {
@@ -412,6 +457,12 @@ async function addIdea(input: IdeaInput): Promise<boolean> {
     showToast(`ネタ帳は${MAX_IDEAS}個までです`);
     return false;
   }
+  const nope = findNope(input.text);
+  if (nope && !(await confirmAsync(
+    '前に「もうやらない」と記録しています',
+    `「${nope.title}」（${labelOf(nope.date)}）を合わなかったと記録しています。それでもネタ帳に入れますか？`,
+    'それでも入れる',
+  ))) return false;
   const ok = await run('idea-add', async () => {
     await createIdea(uid, input);
     track('idea_add', { with_memo: input.memo.trim() ? 1 : 0 });
@@ -496,6 +547,16 @@ function renderFormChips(): void {
     state.formCategory = key;
     renderFormChips();
   });
+  // どうだった：もう一度押すと選択を外せる
+  renderChips($('first-verdict'), VERDICTS, state.formVerdict, (key) => {
+    state.formVerdict = (key === state.formVerdict ? '' : key) as Verdict;
+    renderFormChips();
+  });
+  const nope = state.formVerdict === 'nope';
+  $('verdict-tip').classList.toggle('hidden', !nope);
+  inputFirstNote.placeholder = nope
+    ? '例：人が多くて落ち着かなかった。自分には静かな場所のほうが合いそう'
+    : '例：思ったより辛くなくて、香りがよかった。また別のお店も行ってみたい';
   renderChips($('first-novelty'), NOVELTY, state.formNovelty, (key) => {
     state.formNovelty = key;
     renderFormChips();
@@ -512,6 +573,7 @@ function openFirstModal(f: First | null, idea: Idea | null): void {
   inputFirstNote.value = f?.note ?? '';
   state.formCategory = f?.category ?? idea?.category ?? '';
   state.formNovelty = f?.novelty ?? 'small';
+  state.formVerdict = f?.verdict ?? '';
   btnFirstDelete.classList.toggle('hidden', !f);
   btnFirstSubmit.textContent = f ? '保存する' : '貯金する';
   $('title-examples').replaceChildren(...(f || idea ? [] : TITLE_EXAMPLES.map((text) => button(text, 'chip chip--example', () => {
@@ -533,6 +595,7 @@ firstForm.addEventListener('submit', async (e) => {
     novelty: state.formNovelty,
     date: inputFirstDate.value,
     note: inputFirstNote.value,
+    verdict: state.formVerdict,
   };
   if (!input.title.trim()) {
     showToast('やったことを入力してください');
@@ -554,10 +617,10 @@ firstForm.addEventListener('submit', async (e) => {
   const ok = await run('first-save', async () => {
     if (editingId) {
       await updateFirst(uid, editingId, input);
-      track('first_update');
+      track('first_update', { verdict: input.verdict || 'none' });
     } else {
       await createFirst(uid, input, fromIdeaId);
-      track('first_create', { novelty: input.novelty, category: input.category, from_idea: fromIdeaId ? 1 : 0 });
+      track('first_create', { novelty: input.novelty, category: input.category, from_idea: fromIdeaId ? 1 : 0, verdict: input.verdict || 'none' });
     }
   }, '保存に失敗しました。もう一度お試しください');
   btnFirstSubmit.disabled = false;
@@ -580,6 +643,8 @@ firstForm.addEventListener('submit', async (e) => {
   } else if (!wasExplored) {
     celebrate(18);
     showPopup(`新しい分野「${categoryLabel(input.category)}」！`, `図鑑に新しい分野が増えました。ボーナス +${NEW_CATEGORY_XP} XP`, 'やった！');
+  } else if (input.verdict === 'nope') {
+    showToast(`合わなかったのも発見。貯金しました +${xp} XP`);
   } else {
     showToast(`はじめてを貯金しました +${xp} XP`);
   }
@@ -634,13 +699,17 @@ function renderAll(): void {
 // 確認ダイアログ・フィードバック
 // ============================================================
 function cancelConfirm(): void {
+  const onCancel = state.confirmCancel;
+  state.confirmCancel = null;
   state.confirmAction = null;
+  onCancel?.();
   closeOverlay(confirmOverlay);
 }
 $('btn-confirm-cancel').addEventListener('click', cancelConfirm);
 btnConfirmOk.addEventListener('click', () => {
   const action = state.confirmAction;
   state.confirmAction = null;
+  state.confirmCancel = null;
   closeOverlay(confirmOverlay);
   if (action) void action();
 });
