@@ -5,6 +5,9 @@
 @import 'wakuwaku';
 @import 'app';
 
+$cal-color: $color-primary;
+@import 'month-calendar';
+
 :root {
   --memo-accent: #{$color-primary-ink};
   --waku-accent: #{$color-primary-ink};
