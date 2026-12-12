@@ -19,6 +19,7 @@ import {
 import { First, Idea, Verdict } from './types';
 import { initClickTracking, track } from './analytics';
 import { initTextareas, autoGrow, renderMemoView } from './memo-ui';
+import { createMonthCalendar } from './monthCalendar';
 import { renderRankCard, announceRankUp, celebrate, showPopup } from './wakuwaku';
 
 initClickTracking();
@@ -334,7 +335,23 @@ function memoryPhoto(f: First): HTMLElement {
 // ============================================================
 // きろく
 // ============================================================
+let monthCalendar: ReturnType<typeof createMonthCalendar> | null = null;
+
+/** はじめてを貯金した日を月カレンダーに表示（記録の date = YYYY-MM-DD で数える） */
+function renderCalendar(): void {
+  if (!monthCalendar) {
+    monthCalendar = createMonthCalendar($('month-calendar'), { unit: '個', summaryLabel: 'はじめてを貯金した日' });
+  }
+  const counts = new Map<string, number>();
+  state.firsts.forEach((f) => {
+    if (!/^\d{4}-\d{2}-\d{2}$/.test(f.date)) return;
+    counts.set(f.date, (counts.get(f.date) ?? 0) + 1);
+  });
+  monthCalendar.update(counts);
+}
+
 function renderLog(): void {
+  renderCalendar();
   const filterOptions = [{ key: 'all', label: 'すべて' }, ...CATEGORIES
     .filter((c) => state.firsts.some((f) => f.category === c.key))
     .map((c) => ({ key: c.key, label: c.label }))];
